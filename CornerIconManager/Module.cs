@@ -1,6 +1,7 @@
 using Blish_HUD;
 using Blish_HUD.Content;
 using Blish_HUD.Controls;
+using Blish_HUD.Input;
 using Blish_HUD.Modules;
 using Blish_HUD.Settings;
 using Microsoft.Xna.Framework;
@@ -16,12 +17,14 @@ namespace entrhopi.CornerIconManager
     public class Module : Blish_HUD.Modules.Module
     {
         private const string DeclutteredCornerIconsSetting = "DeclutteredCornerIcons";
+        private const string ToggleCornerIconDeclutterSetting = "ToggleCornerIconDeclutter";
         private const int CornerIconsTabPriority = int.MaxValue - 20;
         private const int CornerIconsTabIconAssetId = 102323;
 
         private static readonly Logger Logger = Logger.GetLogger<Module>();
 
         private SettingEntry<string[]> _declutteredCornerIcons;
+        private SettingEntry<KeyBinding> _toggleCornerIconDeclutter;
 
         private CornerIconController _controller;
         private WindowTab _cornerIconsTab;
@@ -35,12 +38,30 @@ namespace entrhopi.CornerIconManager
             SettingCollection internalSettings = settings.AddSubCollection("Internal");
 
             _declutteredCornerIcons = internalSettings.DefineSetting(DeclutteredCornerIconsSetting, Array.Empty<string>());
+
+            _toggleCornerIconDeclutter = settings.DefineSetting(
+                ToggleCornerIconDeclutterSetting,
+                new KeyBinding(),
+                () => "Toggle Corner Icon Declutter",
+                () => "Set keybind to show or hide the corner icons flagged as decluttered");
         }
 
         protected override void Initialize()
         {
+            if (_toggleCornerIconDeclutter != null)
+            {
+                _toggleCornerIconDeclutter.Value.BlockSequenceFromGw2 = true;
+                _toggleCornerIconDeclutter.Value.Enabled              = true;
+                _toggleCornerIconDeclutter.Value.Activated            += OnToggleCornerIconDeclutterActivated;
+            }
+
             _controller = new CornerIconController(_declutteredCornerIcons);
             _controller.Start();
+        }
+
+        private void OnToggleCornerIconDeclutterActivated(object sender, EventArgs e)
+        {
+            _controller?.ToggleDeclutterEnabled();
         }
 
         protected override void OnModuleLoaded(EventArgs e)
@@ -63,6 +84,12 @@ namespace entrhopi.CornerIconManager
         /// <inheritdoc />
         protected override void Unload()
         {
+            if (_toggleCornerIconDeclutter != null)
+            {
+                _toggleCornerIconDeclutter.Value.Activated -= OnToggleCornerIconDeclutterActivated;
+                _toggleCornerIconDeclutter.Value.Enabled    = false;
+            }
+
             RemoveCornerIconsTab();
 
             _controller?.Shutdown();
