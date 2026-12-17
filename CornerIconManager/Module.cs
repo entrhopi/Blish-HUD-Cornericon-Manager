@@ -2,6 +2,7 @@ using Blish_HUD;
 using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Modules;
+using Blish_HUD.Settings;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections;
@@ -14,10 +15,13 @@ namespace entrhopi.CornerIconManager
     [Export(typeof(Blish_HUD.Modules.Module))]
     public class Module : Blish_HUD.Modules.Module
     {
+        private const string DeclutteredCornerIconsSetting = "DeclutteredCornerIcons";
         private const int CornerIconsTabPriority = int.MaxValue - 20;
         private const int CornerIconsTabIconAssetId = 102323;
 
         private static readonly Logger Logger = Logger.GetLogger<Module>();
+
+        private SettingEntry<string[]> _declutteredCornerIcons;
 
         private CornerIconController _controller;
         private WindowTab _cornerIconsTab;
@@ -25,9 +29,17 @@ namespace entrhopi.CornerIconManager
         [ImportingConstructor]
         public Module([Import("ModuleParameters")] ModuleParameters moduleParameters) : base(moduleParameters) { }
 
+        protected override void DefineSettings(SettingCollection settings)
+        {
+            // Not shown in the settings panel.
+            SettingCollection internalSettings = settings.AddSubCollection("Internal");
+
+            _declutteredCornerIcons = internalSettings.DefineSetting(DeclutteredCornerIconsSetting, Array.Empty<string>());
+        }
+
         protected override void Initialize()
         {
-            _controller = new CornerIconController();
+            _controller = new CornerIconController(_declutteredCornerIcons);
             _controller.Start();
         }
 
