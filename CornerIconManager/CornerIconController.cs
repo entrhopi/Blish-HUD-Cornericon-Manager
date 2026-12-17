@@ -101,9 +101,42 @@ namespace entrhopi.CornerIconManager
 
         public string GetName(CornerIcon cornerIcon)
         {
-            return cornerIcon?.IconName?.Split('\n')
-                                          .Select(line => line.Trim())
-                                          .FirstOrDefault(line => line.Length > 0);
+            lock (_sync)
+            {
+                if (_tracked.TryGetValue(cornerIcon, out TrackedCornerIcon tracked))
+                {
+                    string liveName = ResolveLiveName(cornerIcon);
+
+                    if (!string.IsNullOrEmpty(liveName))
+                    {
+                        tracked.ResolvedName = liveName;
+                        return liveName;
+                    }
+
+                    return tracked.ResolvedName;
+                }
+            }
+
+            return ResolveLiveName(cornerIcon);
+        }
+
+        /// <summary>
+        /// The name used to identify a <see cref="CornerIcon"/>. Prefers
+        /// <see cref="CornerIcon.IconName"/> and falls back to
+        /// <see cref="Control.BasicTooltipText"/>, since some modules only provide the name
+        /// through the tooltip.
+        /// </summary>
+        private static string ResolveLiveName(CornerIcon cornerIcon)
+        {
+            if (cornerIcon == null) return null;
+
+            string name = !string.IsNullOrWhiteSpace(cornerIcon.IconName)
+                              ? cornerIcon.IconName
+                              : cornerIcon.BasicTooltipText;
+
+            return name?.Split('\n')
+                        .Select(line => line.Trim())
+                        .FirstOrDefault(line => line.Length > 0);
         }
 
         private static ObservableCollection<CornerIcon> GetCornerIconsCollection()
@@ -212,7 +245,8 @@ namespace entrhopi.CornerIconManager
             _tracked.Add(cornerIcon, new TrackedCornerIcon
             {
                 Icon = cornerIcon,
-                Sequence = _nextSequence++
+                Sequence = _nextSequence++,
+                ResolvedName = ResolveLiveName(cornerIcon)
             });
         }
 
@@ -230,6 +264,7 @@ namespace entrhopi.CornerIconManager
         {
             public CornerIcon Icon;
             public long Sequence;
+            public string ResolvedName;
         }
     }
 }
