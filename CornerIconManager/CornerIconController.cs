@@ -31,6 +31,7 @@ namespace entrhopi.CornerIconManager
         private readonly HashSet<CornerIcon> _pendingIcons = new HashSet<CornerIcon>();
 
         private ObservableCollection<CornerIcon> _cornerIcons;
+        private bool _pollingFallback;
         private bool _started;
         private bool _declutterEnabled = true;
         private long _nextSequence;
@@ -57,27 +58,30 @@ namespace entrhopi.CornerIconManager
 
             _cornerIcons = GetCornerIconsCollection();
 
-            if (_cornerIcons == null)
+            if (_cornerIcons != null)
             {
-                Logger.Warn("Could not access Blish HUD's corner icon registry.");
-                return;
-            }
+                ((INotifyCollectionChanged)_cornerIcons).CollectionChanged += OnCornerIconsCollectionChanged;
 
-            ((INotifyCollectionChanged)_cornerIcons).CollectionChanged += OnCornerIconsCollectionChanged;
+                List<CornerIcon> initial;
 
-            List<CornerIcon> initial;
-
-            lock (_cornerIcons)
-            {
-                initial = _cornerIcons.ToList();
-            }
-
-            lock (_sync)
-            {
-                foreach (CornerIcon cornerIcon in initial)
+                lock (_cornerIcons)
                 {
-                    TrackIconLocked(cornerIcon);
+                    initial = _cornerIcons.ToList();
                 }
+
+                lock (_sync)
+                {
+                    foreach (CornerIcon cornerIcon in initial)
+                    {
+                        TrackIconLocked(cornerIcon);
+                    }
+                }
+            }
+            else
+            {
+                Logger.Warn("Could not access Blish HUD's corner icon registry. Falling back to scanning the sprite screen for corner icons.");
+                _pollingFallback = true;
+                PollCornerIconsFromSpriteScreen();
             }
 
             NotifyChanged();
@@ -106,12 +110,18 @@ namespace entrhopi.CornerIconManager
 
         /// <summary>
         /// Called each frame on the main thread. Applies persisted state to icons that were
-        /// missing a usable name when they were first seen and makes sure decluttered icons stay
-        /// hidden when the core's dynamic HUD handling tries to show them again.
+        /// missing a usable name when they were first seen, re-applies overridden priorities if
+        /// another module changed them, and makes sure decluttered icons stay hidden when the
+        /// core's dynamic HUD handling tries to show them again.
         /// </summary>
         public void Update()
         {
             if (!_started) return;
+
+            if (_pollingFallback)
+            {
+                PollCornerIconsFromSpriteScreen();
+            }
 
             List<CornerIcon> pendingSnapshot;
             List<TrackedCornerIcon> trackedSnapshot;
@@ -165,7 +175,13 @@ namespace entrhopi.CornerIconManager
 
             foreach (TrackedCornerIcon tracked in trackedSnapshot)
             {
-                if (tracked.Exempt) continue;
+                if (tracked.Exempt || tracked.Untracked) continue;
+
+                if (tracked.NeedsPriorityReapply)
+                {
+                    tracked.NeedsPriorityReapply = false;
+                    ApplyEffectivePriority(tracked);
+                }
 
                 if (tracked.Decluttered && _declutterEnabled)
                 {
@@ -360,6 +376,48 @@ namespace entrhopi.CornerIconManager
             }
         }
 
+        private void PollCornerIconsFromSpriteScreen()
+        {
+            List<CornerIcon> children;
+
+            try
+            {
+                children = GameService.Graphics.SpriteScreen.GetChildrenOfType<CornerIcon>().ToList();
+            }
+            catch (Exception ex)
+            {
+                Logger.Debug(ex, "Failed to scan the sprite screen for corner icons.");
+                return;
+            }
+
+            bool changed = false;
+
+            lock (_sync)
+            {
+                var current = new HashSet<CornerIcon>(children);
+
+                foreach (CornerIcon cornerIcon in _tracked.Keys.Where(icon => !current.Contains(icon)).ToList())
+                {
+                    UntrackIconLocked(cornerIcon);
+                    changed = true;
+                }
+
+                foreach (CornerIcon cornerIcon in children)
+                {
+                    if (!_tracked.ContainsKey(cornerIcon))
+                    {
+                        TrackIconLocked(cornerIcon);
+                        changed = true;
+                    }
+                }
+            }
+
+            if (changed)
+            {
+                NotifyChanged();
+            }
+        }
+
         private void OnCornerIconsCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
             bool changed = false;
@@ -413,9 +471,16 @@ namespace entrhopi.CornerIconManager
             bool changed = false;
             HashSet<CornerIcon> current;
 
-            lock (_cornerIcons)
+            if (_cornerIcons != null)
             {
-                current = new HashSet<CornerIcon>(_cornerIcons);
+                lock (_cornerIcons)
+                {
+                    current = new HashSet<CornerIcon>(_cornerIcons);
+                }
+            }
+            else
+            {
+                current = new HashSet<CornerIcon>(GameService.Graphics.SpriteScreen.GetChildrenOfType<CornerIcon>());
             }
 
             foreach (CornerIcon cornerIcon in _tracked.Keys.Where(icon => !current.Contains(icon)).ToList())
@@ -451,6 +516,7 @@ namespace entrhopi.CornerIconManager
             _tracked.Add(cornerIcon, tracked);
 
             cornerIcon.PropertyChanged += OnCornerIconPropertyChanged;
+            cornerIcon.Disposed += OnCornerIconDisposed;
 
             if (tracked.Exempt)
             {
@@ -470,6 +536,7 @@ namespace entrhopi.CornerIconManager
             _pendingIcons.Remove(cornerIcon);
 
             cornerIcon.PropertyChanged -= OnCornerIconPropertyChanged;
+            cornerIcon.Disposed -= OnCornerIconDisposed;
 
             tracked.Untracked = true;
         }
@@ -484,6 +551,24 @@ namespace entrhopi.CornerIconManager
             }
 
             return cornerIcon.Priority == int.MaxValue;
+        }
+
+        private void OnCornerIconDisposed(object sender, EventArgs e)
+        {
+            if (!(sender is CornerIcon cornerIcon)) return;
+
+            bool changed;
+
+            lock (_sync)
+            {
+                changed = _tracked.ContainsKey(cornerIcon);
+                UntrackIconLocked(cornerIcon);
+            }
+
+            if (changed)
+            {
+                NotifyChanged();
+            }
         }
 
         private void OnCornerIconPropertyChanged(object sender, PropertyChangedEventArgs e)
@@ -515,6 +600,49 @@ namespace entrhopi.CornerIconManager
                 if (changed)
                 {
                     NotifyChanged();
+                }
+            }
+            else if (e.PropertyName == nameof(CornerIcon.Priority))
+            {
+                lock (_sync)
+                {
+                    if (!_tracked.TryGetValue(cornerIcon, out TrackedCornerIcon tracked)) return;
+                    if (tracked.Exempt || tracked.SuppressPriorityChange) return;
+
+                    int currentPriority = cornerIcon.Priority;
+
+                    if (tracked.AppliedPriority.HasValue)
+                    {
+                        if (currentPriority == tracked.AppliedPriority.Value) return;
+
+                        // Another module changed the icon's priority while we are overriding it.
+                        // Remember the new priority as the icon's own priority and re-assert ours
+                        // on the next main-thread update.
+                        tracked.OriginalPriority = currentPriority;
+                        tracked.NeedsPriorityReapply = true;
+                    }
+                }
+            }
+            else if (e.PropertyName == nameof(Control.Visible))
+            {
+                bool hideIcon = false;
+
+                lock (_sync)
+                {
+                    if (!_tracked.TryGetValue(cornerIcon, out TrackedCornerIcon tracked)) return;
+
+                    if (!tracked.Exempt && tracked.Decluttered && _declutterEnabled && cornerIcon.Visible)
+                    {
+                        tracked.HiddenByDeclutter = true;
+                        hideIcon = true;
+                    }
+                }
+
+                if (hideIcon)
+                {
+                    // Core's DynamicHide tween sets Visible = true when the dynamic HUD wants to show
+                    // the menu bar again. Re-hide right away so decluttered icons never flash.
+                    cornerIcon.Visible = false;
                 }
             }
         }
@@ -720,6 +848,7 @@ namespace entrhopi.CornerIconManager
             public bool Decluttered;
             public bool StateApplied;
             public bool HiddenByDeclutter;
+            public bool NeedsPriorityReapply;
             public bool SuppressPriorityChange;
             public bool Untracked;
             public int? OrderPriority;
