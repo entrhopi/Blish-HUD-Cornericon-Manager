@@ -115,14 +115,18 @@ namespace entrhopi.CornerIconManager
             foreach (CornerIcon cornerIcon in _controller.GetAllIcons())
             {
                 CornerIcon currentCornerIcon = cornerIcon;
+                bool isExempt = _controller.IsExempt(cornerIcon);
                 string name = _controller.GetName(cornerIcon);
                 string displayName = string.IsNullOrWhiteSpace(name) ? "(Unnamed)" : name;
 
                 var menuItem = new MenuItem(displayName, cornerIcon.Icon)
                 {
-                    CanCheck = true,
-                    Checked  = _controller.IsDecluttered(cornerIcon),
-                    Parent   = _cornerIconsList
+                    CanCheck         = !isExempt,
+                    Checked          = _controller.IsDecluttered(cornerIcon),
+                    BasicTooltipText = isExempt
+                                           ? $"{displayName}\n\nThis icon is exempt and can not be moved or decluttered."
+                                           : displayName,
+                    Parent           = _cornerIconsList
                 };
 
                 menuItem.CheckedChanged += (sender, e) => _controller.SetDecluttered(currentCornerIcon, e.Checked);

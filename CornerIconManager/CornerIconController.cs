@@ -107,6 +107,8 @@ namespace entrhopi.CornerIconManager
 
             foreach (TrackedCornerIcon tracked in snapshot)
             {
+                if (tracked.Exempt) continue;
+
                 if (tracked.Decluttered && _declutterEnabled)
                 {
                     tracked.HiddenByDeclutter = true;
@@ -120,18 +122,27 @@ namespace entrhopi.CornerIconManager
         }
 
         /// <summary>
-        /// Returns all tracked corner icons in display order (highest priority first).
-        /// Decluttering an icon does not change its position in the list.
+        /// Returns all tracked corner icons in display order: exempt icons first, then by
+        /// effective order. Decluttering an icon does not change its position in the list.
         /// </summary>
         public IReadOnlyList<CornerIcon> GetAllIcons()
         {
             lock (_sync)
             {
                 return _tracked.Values
-                               .OrderByDescending(GetListSortPriority)
+                               .OrderByDescending(tracked => tracked.Exempt)
+                               .ThenByDescending(GetListSortPriority)
                                .ThenBy(tracked => tracked.Sequence)
                                .Select(tracked => tracked.Icon)
                                .ToList();
+            }
+        }
+
+        public bool IsExempt(CornerIcon cornerIcon)
+        {
+            lock (_sync)
+            {
+                return _tracked.TryGetValue(cornerIcon, out TrackedCornerIcon tracked) && tracked.Exempt;
             }
         }
 
@@ -173,6 +184,8 @@ namespace entrhopi.CornerIconManager
                 if (!_tracked.TryGetValue(cornerIcon, out tracked)) return;
             }
 
+            if (tracked.Exempt) return;
+
             string liveName = ResolveLiveName(cornerIcon);
 
             if (!string.IsNullOrEmpty(liveName))
@@ -206,7 +219,7 @@ namespace entrhopi.CornerIconManager
 
             foreach (TrackedCornerIcon tracked in snapshot)
             {
-                if (!tracked.Decluttered) continue;
+                if (tracked.Exempt || !tracked.Decluttered) continue;
 
                 ApplyIconState(tracked);
             }
@@ -338,8 +351,21 @@ namespace entrhopi.CornerIconManager
             {
                 Icon = cornerIcon,
                 Sequence = _nextSequence++,
-                ResolvedName = ResolveLiveName(cornerIcon)
+                ResolvedName = ResolveLiveName(cornerIcon),
+                Exempt = IsExemptIcon(cornerIcon)
             });
+        }
+
+        private static bool IsExemptIcon(CornerIcon cornerIcon)
+        {
+            CornerIcon blishMenuIcon = GameService.Overlay?.BlishMenuIcon;
+
+            if (blishMenuIcon != null)
+            {
+                return ReferenceEquals(cornerIcon, blishMenuIcon);
+            }
+
+            return cornerIcon.Priority == int.MaxValue;
         }
 
         private void UntrackIconLocked(CornerIcon cornerIcon)
@@ -349,6 +375,8 @@ namespace entrhopi.CornerIconManager
 
         private void ApplyIconState(TrackedCornerIcon tracked)
         {
+            if (tracked.Exempt) return;
+
             ApplyEffectivePriority(tracked);
             ApplyEffectiveVisibility(tracked);
         }
@@ -446,6 +474,7 @@ namespace entrhopi.CornerIconManager
             public CornerIcon Icon;
             public long Sequence;
             public string ResolvedName;
+            public bool Exempt;
             public bool Decluttered;
             public bool HiddenByDeclutter;
             public bool SuppressPriorityChange;
