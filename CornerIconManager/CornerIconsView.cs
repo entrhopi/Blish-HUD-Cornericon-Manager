@@ -15,7 +15,7 @@ namespace entrhopi.CornerIconManager
 {
     /// <summary>
     /// View used to list the loaded <see cref="CornerIcon"/>s so that they can be rearranged
-    /// and decluttered.
+    /// and decluttered. Replicates the Corner Icons tab from Blish HUD PR #1077.
     /// </summary>
     internal sealed class CornerIconsView : View
     {
@@ -24,7 +24,7 @@ namespace entrhopi.CornerIconManager
         private const int RESET_BUTTON_AREA  = 42;
         private const int RESET_BUTTON_WIDTH = 240;
 
-        private readonly CornerIconController _controller;
+        private readonly CornerIconController _controller = null;
         private readonly List<CornerIconMenuItem> _cornerIconMenuItems = new List<CornerIconMenuItem>();
         private readonly object _refreshLock = new object();
 
@@ -49,7 +49,7 @@ namespace entrhopi.CornerIconManager
                 ShowBorder = true,
                 Width      = buildPanel.Width,
                 Height     = buildPanel.Height - RESET_BUTTON_AREA,
-                Title      = "Corner Icons",
+                Title      = CornerIconManagerStrings.TabName,
                 CanScroll  = true,
                 Parent     = buildPanel
             };
@@ -58,7 +58,7 @@ namespace entrhopi.CornerIconManager
 
             _hintLabel = new Label
             {
-                Text      = "Check an icon to declutter it. Use the arrows to move it.",
+                Text      = CornerIconManagerStrings.Hint,
                 Width     = contentWidth,
                 Height    = 28,
                 TextColor = Color.LightGray,
@@ -75,12 +75,12 @@ namespace entrhopi.CornerIconManager
 
             _resetButton = new StandardButton
             {
-                Text             = "Reset Corner Icon Settings",
+                Text             = CornerIconManagerStrings.ResetButton,
                 Width            = RESET_BUTTON_WIDTH,
                 Height           = 30,
                 Left             = (buildPanel.Width - RESET_BUTTON_WIDTH) / 2,
                 Top              = _cornerIconsPanel.Bottom + 6,
-                BasicTooltipText = "Restores the corner icon order and declutter flags to their defaults.",
+                BasicTooltipText = CornerIconManagerStrings.ResetButtonTooltip,
                 Parent           = buildPanel
             };
 
@@ -129,6 +129,11 @@ namespace entrhopi.CornerIconManager
         {
             if (_cornerIconsPanel == null) return;
 
+            _cornerIconsPanel.Title = CornerIconManagerStrings.TabName;
+            _hintLabel.Text = CornerIconManagerStrings.Hint;
+            _resetButton.Text = CornerIconManagerStrings.ResetButton;
+            _resetButton.BasicTooltipText = CornerIconManagerStrings.ResetButtonTooltip;
+
             int contentWidth = _cornerIconsPanel.ContentRegion.Width - (ROW_PADDING * 2);
             _hintLabel.Width = contentWidth;
             _cornerIconsList.Width = contentWidth;
@@ -147,7 +152,7 @@ namespace entrhopi.CornerIconManager
                 CornerIcon currentCornerIcon = cornerIcon;
                 bool isExempt = _controller.IsExempt(cornerIcon);
                 string name = _controller.GetName(cornerIcon);
-                string displayName = string.IsNullOrWhiteSpace(name) ? "(Unnamed)" : name;
+                string displayName = string.IsNullOrWhiteSpace(name) ? CornerIconManagerStrings.Unnamed : name;
 
                 int index = isExempt ? -1 : orderedIcons.IndexOf(cornerIcon);
 
@@ -159,9 +164,7 @@ namespace entrhopi.CornerIconManager
                     Checked          = _controller.IsDecluttered(cornerIcon),
                     CanMoveUp        = index > 0,
                     CanMoveDown      = index >= 0 && index < orderedIcons.Count - 1,
-                    BasicTooltipText = isExempt
-                                           ? $"{displayName}\n\nThis icon is exempt and can not be moved or decluttered."
-                                           : displayName,
+                    BasicTooltipText = isExempt ? $"{displayName}\n\n{CornerIconManagerStrings.ExemptTooltip}" : displayName,
                     Parent           = _cornerIconsList
                 };
 
@@ -218,9 +221,9 @@ namespace entrhopi.CornerIconManager
         }
 
         /// <summary>
-        /// A <see cref="MenuItem"/> with a checkbox, the corner icon, the icon name and move
-        /// up/down arrow buttons on its right side. Blish HUD's MenuItem only draws a checkbox
-        /// or an icon (not both) and has no padding controls, so the row layout is painted here.
+        /// A <see cref="MenuItem"/> with a checkbox, the corner icon and move up/down arrow
+        /// buttons on its right side. Blish HUD's MenuItem only draws a checkbox or an icon
+        /// (not both) and has no padding controls, so the row layout is painted here.
         /// </summary>
         private sealed class CornerIconMenuItem : MenuItem
         {

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TabName" xml:space="preserve">
+    <value>Iconos de esquina</value>
+  </data>
+  <data name="Hint" xml:space="preserve">
+    <value>Marca un icono para ocultarlo. Usa las flechas para moverlo.</value>
+  </data>
+  <data name="Unnamed" xml:space="preserve">
+    <value>(Sin nombre)</value>
+  </data>
+  <data name="ExemptTooltip" xml:space="preserve">
+    <value>Este icono está exento y no se puede mover ni ocultar.</value>
+  </data>
+  <data name="ResetButton" xml:space="preserve">
+    <value>Restablecer ajustes de iconos de esquina</value>
+  </data>
+  <data name="ResetButtonTooltip" xml:space="preserve">
+    <value>Restaura el orden de los iconos de esquina y las marcas de ocultación a sus valores predeterminados.</value>
+  </data>
+  <data name="ToggleDeclutterDisplayName" xml:space="preserve">
+    <value>Alternar ocultación de iconos de esquina</value>
+  </data>
+  <data name="ToggleDeclutterDescription" xml:space="preserve">
+    <value>Asigna una tecla para mostrar u ocultar los iconos de esquina marcados como ocultos</value>
+  </data>
+</root>

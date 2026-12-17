@@ -12,10 +12,16 @@ using System.Reflection;
 namespace entrhopi.CornerIconManager
 {
     /// <summary>
-    /// Tracks Blish HUD's loaded <see cref="CornerIcon"/>s and applies the module's declutter
-    /// state to them. Blish HUD does not expose its corner icon registry, so the registry is
-    /// read from the core's private collection.
+    /// Tracks Blish HUD's loaded <see cref="CornerIcon"/>s and applies the module's ordering and
+    /// declutter state to them. This replicates the core changes from Blish HUD PR #1077 from a module.
     /// </summary>
+    /// <remarks>
+    /// Blish HUD does not expose its corner icon registry or hooks for reordering and decluttering
+    /// corner icons. To replicate the behavior without modifying the core, the controller reads the
+    /// core's corner icon collection and applies the effective order through each icon's
+    /// <see cref="CornerIcon.Priority"/> and hides decluttered icons through <see cref="Control.Visible"/>.
+    /// Original priorities are restored whenever an override is removed (reset, module unload).
+    /// </remarks>
     internal sealed class CornerIconController
     {
         private static readonly Logger Logger = Logger.GetLogger<CornerIconController>();
@@ -25,8 +31,10 @@ namespace entrhopi.CornerIconManager
         private const int DECLUTTER_PRIORITY_BASE = int.MinValue;
 
         private readonly object _sync = new object();
+
         private readonly SettingEntry<string[]> _declutteredSetting;
         private readonly SettingEntry<string[]> _orderSetting;
+
         private readonly Dictionary<CornerIcon, TrackedCornerIcon> _tracked = new Dictionary<CornerIcon, TrackedCornerIcon>();
         private readonly HashSet<CornerIcon> _pendingIcons = new HashSet<CornerIcon>();
 
@@ -38,8 +46,8 @@ namespace entrhopi.CornerIconManager
         private int _nextUnsavedOrderIndex;
 
         /// <summary>
-        /// Raised when the list of corner icons or their order or declutter state changes in a
-        /// way that requires the Corner Icons list to be rebuilt.
+        /// Raised when the list of corner icons or their order or declutter state changes in a way
+        /// that requires the Corner Icons list to be rebuilt.
         /// </summary>
         public event EventHandler Changed;
 
@@ -50,6 +58,8 @@ namespace entrhopi.CornerIconManager
             _declutteredSetting = declutteredSetting ?? throw new ArgumentNullException(nameof(declutteredSetting));
             _orderSetting = orderSetting ?? throw new ArgumentNullException(nameof(orderSetting));
         }
+
+        #region Lifecycle
 
         public void Start()
         {
@@ -132,10 +142,9 @@ namespace entrhopi.CornerIconManager
         }
 
         /// <summary>
-        /// Called each frame on the main thread. Applies persisted state to icons that were
-        /// missing a usable name when they were first seen, re-applies overridden priorities if
-        /// another module changed them, and makes sure decluttered icons stay hidden when the
-        /// core's dynamic HUD handling tries to show them again.
+        /// Called each frame on the main thread. Applies persisted state to icons that were missing
+        /// a usable name when they were first seen, re-applies overridden priorities if another
+        /// module changed them, and makes sure decluttered icons stay hidden.
         /// </summary>
         public void Update()
         {
@@ -210,6 +219,8 @@ namespace entrhopi.CornerIconManager
                 {
                     tracked.HiddenByDeclutter = true;
 
+                    // Core's DynamicHide tween sets Visible = true when the dynamic HUD
+                    // shows corner icons again. Decluttered icons have to stay hidden.
                     if (tracked.Icon.Visible)
                     {
                         tracked.Icon.Visible = false;
@@ -223,22 +234,9 @@ namespace entrhopi.CornerIconManager
             }
         }
 
-        /// <summary>
-        /// Returns all tracked corner icons in display order: exempt icons first, then by
-        /// effective order. Decluttering an icon does not change its position in the list.
-        /// </summary>
-        public IReadOnlyList<CornerIcon> GetAllIcons()
-        {
-            lock (_sync)
-            {
-                return _tracked.Values
-                               .OrderByDescending(tracked => tracked.Exempt)
-                               .ThenByDescending(GetListSortPriority)
-                               .ThenBy(tracked => tracked.Sequence)
-                               .Select(tracked => tracked.Icon)
-                               .ToList();
-            }
-        }
+        #endregion
+
+        #region API used by the view
 
         public bool IsExempt(CornerIcon cornerIcon)
         {
@@ -275,6 +273,23 @@ namespace entrhopi.CornerIconManager
             }
 
             return ResolveLiveName(cornerIcon);
+        }
+
+        /// <summary>
+        /// Returns all tracked corner icons in list order: exempt icons first, then by effective
+        /// order. Decluttering an icon does not change its position in the list.
+        /// </summary>
+        public IReadOnlyList<CornerIcon> GetAllIcons()
+        {
+            lock (_sync)
+            {
+                return _tracked.Values
+                               .OrderByDescending(tracked => tracked.Exempt)
+                               .ThenByDescending(GetListSortPriority)
+                               .ThenBy(tracked => tracked.Sequence)
+                               .Select(tracked => tracked.Icon)
+                               .ToList();
+            }
         }
 
         public void SetDecluttered(CornerIcon cornerIcon, bool decluttered)
@@ -370,36 +385,15 @@ namespace entrhopi.CornerIconManager
             }
         }
 
-        /// <summary>
-        /// The name used to identify a <see cref="CornerIcon"/>. Prefers
-        /// <see cref="CornerIcon.IconName"/> and falls back to
-        /// <see cref="Control.BasicTooltipText"/>, since some modules only provide the name
-        /// through the tooltip.
-        /// </summary>
-        private static string ResolveLiveName(CornerIcon cornerIcon)
+        /// <summary>Forces the Corner Icons list to rebuild (for example after a locale change).</summary>
+        public void RequestRefresh()
         {
-            if (cornerIcon == null) return null;
-
-            string name = !string.IsNullOrWhiteSpace(cornerIcon.IconName)
-                              ? cornerIcon.IconName
-                              : cornerIcon.BasicTooltipText;
-
-            return name?.Split('\n')
-                        .Select(line => line.Trim())
-                        .FirstOrDefault(line => line.Length > 0);
+            NotifyChanged();
         }
 
-        private static bool TryResolveName(TrackedCornerIcon tracked)
-        {
-            string liveName = ResolveLiveName(tracked.Icon);
+        #endregion
 
-            if (!string.IsNullOrEmpty(liveName))
-            {
-                tracked.ResolvedName = liveName;
-            }
-
-            return !string.IsNullOrEmpty(tracked.ResolvedName);
-        }
+        #region Tracking corner icons
 
         private static ObservableCollection<CornerIcon> GetCornerIconsCollection()
         {
@@ -557,8 +551,8 @@ namespace entrhopi.CornerIconManager
             {
                 Icon = cornerIcon,
                 Sequence = _nextSequence++,
-                ResolvedName = ResolveLiveName(cornerIcon),
-                Exempt = IsExemptIcon(cornerIcon)
+                Exempt = IsExemptIcon(cornerIcon),
+                ResolvedName = ResolveLiveName(cornerIcon)
             };
 
             _tracked.Add(cornerIcon, tracked);
@@ -695,6 +689,35 @@ namespace entrhopi.CornerIconManager
             }
         }
 
+        #endregion
+
+        #region Applying state
+
+        private static string ResolveLiveName(CornerIcon cornerIcon)
+        {
+            if (cornerIcon == null) return null;
+
+            string name = !string.IsNullOrWhiteSpace(cornerIcon.IconName)
+                              ? cornerIcon.IconName
+                              : cornerIcon.BasicTooltipText;
+
+            return name?.Split('\n')
+                        .Select(line => line.Trim())
+                        .FirstOrDefault(line => line.Length > 0);
+        }
+
+        private static bool TryResolveName(TrackedCornerIcon tracked)
+        {
+            string liveName = ResolveLiveName(tracked.Icon);
+
+            if (!string.IsNullOrEmpty(liveName))
+            {
+                tracked.ResolvedName = liveName;
+            }
+
+            return !string.IsNullOrEmpty(tracked.ResolvedName);
+        }
+
         private void ApplyLoadedState(TrackedCornerIcon tracked)
         {
             tracked.StateApplied = true;
@@ -765,30 +788,8 @@ namespace entrhopi.CornerIconManager
             _orderSetting.Value = orderedNames.ToArray();
         }
 
-        private void StoreDeclutterState(TrackedCornerIcon tracked)
-        {
-            if (tracked.Exempt) return;
-
-            string name = tracked.ResolvedName;
-
-            if (string.IsNullOrWhiteSpace(name)) return;
-
-            string[] declutteredCornerIcons = _declutteredSetting.Value ?? Array.Empty<string>();
-
-            bool isStored = declutteredCornerIcons.Contains(name, StringComparer.OrdinalIgnoreCase);
-
-            if (tracked.Decluttered == isStored) return;
-
-            _declutteredSetting.Value = tracked.Decluttered
-                                            ? declutteredCornerIcons.Concat(new[] { name }).ToArray()
-                                            : declutteredCornerIcons.Where(storedName => !string.Equals(storedName, name, StringComparison.OrdinalIgnoreCase))
-                                                                    .ToArray();
-        }
-
         private void ApplyIconState(TrackedCornerIcon tracked)
         {
-            if (tracked.Exempt) return;
-
             ApplyEffectivePriority(tracked);
             ApplyEffectiveVisibility(tracked);
         }
@@ -812,6 +813,8 @@ namespace entrhopi.CornerIconManager
 
         private void ApplyEffectivePriority(TrackedCornerIcon tracked)
         {
+            if (tracked.Exempt) return;
+
             int? effectivePriority = GetEffectivePriority(tracked);
 
             if (effectivePriority.HasValue)
@@ -857,6 +860,8 @@ namespace entrhopi.CornerIconManager
 
         private void ApplyEffectiveVisibility(TrackedCornerIcon tracked)
         {
+            if (tracked.Exempt) return;
+
             bool shouldHide = tracked.Decluttered && _declutterEnabled;
 
             if (shouldHide)
@@ -875,12 +880,34 @@ namespace entrhopi.CornerIconManager
             }
         }
 
+        private void StoreDeclutterState(TrackedCornerIcon tracked)
+        {
+            if (tracked.Exempt) return;
+
+            string name = tracked.ResolvedName;
+
+            if (string.IsNullOrWhiteSpace(name)) return;
+
+            string[] declutteredCornerIcons = _declutteredSetting.Value ?? Array.Empty<string>();
+
+            bool isStored = declutteredCornerIcons.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+            if (tracked.Decluttered == isStored) return;
+
+            _declutteredSetting.Value = tracked.Decluttered
+                                            ? declutteredCornerIcons.Concat(new[] { name }).ToArray()
+                                            : declutteredCornerIcons.Where(storedName => !string.Equals(storedName, name, StringComparison.OrdinalIgnoreCase))
+                                                                    .ToArray();
+        }
+
         private int GetListSortPriority(TrackedCornerIcon tracked)
         {
             if (tracked.OrderPriority.HasValue) return tracked.OrderPriority.Value;
             if (tracked.OriginalPriority.HasValue) return tracked.OriginalPriority.Value;
             return tracked.Icon.Priority;
         }
+
+        #endregion
 
         private void NotifyChanged()
         {

@@ -1,0 +1,43 @@
+using Blish_HUD;
+using Gw2Sharp.WebApi;
+using System.Globalization;
+using System.Resources;
+
+namespace entrhopi.CornerIconManager
+{
+    internal static class CornerIconManagerStrings
+    {
+        private static readonly ResourceManager Resources =
+            new ResourceManager("entrhopi.CornerIconManager.Strings.Common", typeof(CornerIconManagerStrings).Assembly);
+
+        private static CultureInfo ResourceCulture
+        {
+            get
+            {
+                Locale locale = GameService.Overlay?.UserLocale?.Value ?? Locale.English;
+
+                switch (locale)
+                {
+                    case Locale.German: return CultureInfo.GetCultureInfo("de");
+                    case Locale.French: return CultureInfo.GetCultureInfo("fr");
+                    case Locale.Spanish: return CultureInfo.GetCultureInfo("es");
+                    default: return CultureInfo.InvariantCulture;
+                }
+            }
+        }
+
+        private static string Get(string name)
+        {
+            return Resources.GetString(name, ResourceCulture) ?? name;
+        }
+
+        public static string TabName => Get(nameof(TabName));
+        public static string Hint => Get(nameof(Hint));
+        public static string Unnamed => Get(nameof(Unnamed));
+        public static string ExemptTooltip => Get(nameof(ExemptTooltip));
+        public static string ResetButton => Get(nameof(ResetButton));
+        public static string ResetButtonTooltip => Get(nameof(ResetButtonTooltip));
+        public static string ToggleDeclutterDisplayName => Get(nameof(ToggleDeclutterDisplayName));
+        public static string ToggleDeclutterDescription => Get(nameof(ToggleDeclutterDescription));
+    }
+}

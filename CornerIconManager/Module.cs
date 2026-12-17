@@ -3,11 +3,13 @@ using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Input;
 using Blish_HUD.Modules;
+using Blish_HUD.Modules.Managers;
 using Blish_HUD.Settings;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections;
 using System.ComponentModel.Composition;
+using System.Globalization;
 using System.Reflection;
 using static Blish_HUD.GameService;
 
@@ -16,13 +18,18 @@ namespace entrhopi.CornerIconManager
     [Export(typeof(Blish_HUD.Modules.Module))]
     public class Module : Blish_HUD.Modules.Module
     {
-        private const string DeclutteredCornerIconsSetting = "DeclutteredCornerIcons";
-        private const string CornerIconOrderSetting = "CornerIconOrder";
+        private const string DeclutteredCornerIconsSetting  = "DeclutteredCornerIcons";
+        private const string CornerIconOrderSetting         = "CornerIconOrder";
         private const string ToggleCornerIconDeclutterSetting = "ToggleCornerIconDeclutter";
-        private const int CornerIconsTabPriority = int.MaxValue - 20;
-        private const int CornerIconsTabIconAssetId = 102323;
+        private const int    CornerIconsTabPriority         = int.MaxValue - 20;
+        private const int    CornerIconsTabIconAssetId      = 102323;
 
         private static readonly Logger Logger = Logger.GetLogger<Module>();
+
+        #region Service Managers
+        internal SettingsManager SettingsManager => this.ModuleParameters.SettingsManager;
+        internal ContentsManager ContentsManager => this.ModuleParameters.ContentsManager;
+        #endregion
 
         private SettingEntry<string[]> _declutteredCornerIcons;
         private SettingEntry<string[]> _cornerIconOrder;
@@ -45,8 +52,8 @@ namespace entrhopi.CornerIconManager
             _toggleCornerIconDeclutter = settings.DefineSetting(
                 ToggleCornerIconDeclutterSetting,
                 new KeyBinding(),
-                () => "Toggle Corner Icon Declutter",
-                () => "Set keybind to show or hide the corner icons flagged as decluttered");
+                () => CornerIconManagerStrings.ToggleDeclutterDisplayName,
+                () => CornerIconManagerStrings.ToggleDeclutterDescription);
         }
 
         protected override void Initialize()
@@ -62,21 +69,33 @@ namespace entrhopi.CornerIconManager
             _controller.Start();
         }
 
+        protected override void OnModuleLoaded(EventArgs e)
+        {
+            _cornerIconsTab = Overlay.BlishHudWindow.AddTab(
+                CornerIconManagerStrings.TabName,
+                AsyncTexture2D.FromAssetId(CornerIconsTabIconAssetId),
+                () => new CornerIconsView(_controller),
+                CornerIconsTabPriority);
+
+            Overlay.UserLocaleChanged += OnUserLocaleChanged;
+
+            // Base handler must be called
+            base.OnModuleLoaded(e);
+        }
+
         private void OnToggleCornerIconDeclutterActivated(object sender, EventArgs e)
         {
             _controller?.ToggleDeclutterEnabled();
         }
 
-        protected override void OnModuleLoaded(EventArgs e)
+        private void OnUserLocaleChanged(object sender, ValueEventArgs<CultureInfo> e)
         {
-            _cornerIconsTab = Overlay.BlishHudWindow.AddTab(
-                "Corner Icons",
-                AsyncTexture2D.FromAssetId(CornerIconsTabIconAssetId),
-                () => new CornerIconsView(_controller),
-                CornerIconsTabPriority);
+            if (_cornerIconsTab != null)
+            {
+                _cornerIconsTab.Name = CornerIconManagerStrings.TabName;
+            }
 
-            // Base handler must be called
-            base.OnModuleLoaded(e);
+            _controller?.RequestRefresh();
         }
 
         protected override void Update(GameTime gameTime)
@@ -87,6 +106,8 @@ namespace entrhopi.CornerIconManager
         /// <inheritdoc />
         protected override void Unload()
         {
+            Overlay.UserLocaleChanged -= OnUserLocaleChanged;
+
             if (_toggleCornerIconDeclutter != null)
             {
                 _toggleCornerIconDeclutter.Value.Activated -= OnToggleCornerIconDeclutterActivated;
