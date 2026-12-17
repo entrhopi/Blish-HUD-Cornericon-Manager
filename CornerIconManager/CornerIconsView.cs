@@ -118,17 +118,26 @@ namespace entrhopi.CornerIconManager
 
         private void BuildCornerIconMenuItems()
         {
-            foreach (CornerIcon cornerIcon in _controller.GetAllIcons())
+            IReadOnlyList<CornerIcon> allIcons = _controller.GetAllIcons();
+            List<CornerIcon> orderedIcons = allIcons.Where(icon => !_controller.IsExempt(icon)).ToList();
+
+            foreach (CornerIcon cornerIcon in allIcons)
             {
                 CornerIcon currentCornerIcon = cornerIcon;
                 bool isExempt = _controller.IsExempt(cornerIcon);
                 string name = _controller.GetName(cornerIcon);
                 string displayName = string.IsNullOrWhiteSpace(name) ? "(Unnamed)" : name;
 
-                var menuItem = new CornerIconMenuItem(displayName, cornerIcon)
+                int index = isExempt ? -1 : orderedIcons.IndexOf(cornerIcon);
+
+                var menuItem = new CornerIconMenuItem(displayName,
+                                                      cornerIcon,
+                                                      isExempt ? null : new Action<int>(offset => _controller.MoveCornerIcon(currentCornerIcon, offset)))
                 {
                     CanCheck         = !isExempt,
                     Checked          = _controller.IsDecluttered(cornerIcon),
+                    CanMoveUp        = index > 0,
+                    CanMoveDown      = index >= 0 && index < orderedIcons.Count - 1,
                     BasicTooltipText = isExempt
                                            ? $"{displayName}\n\nThis icon is exempt and can not be moved or decluttered."
                                            : displayName,
@@ -181,22 +190,54 @@ namespace entrhopi.CornerIconManager
         }
 
         /// <summary>
-        /// A <see cref="MenuItem"/> with a checkbox, the corner icon and the icon name.
-        /// Blish HUD's MenuItem only draws a checkbox or an icon (not both) and has no padding
-        /// controls, so the row layout is painted here.
+        /// A <see cref="MenuItem"/> with a checkbox, the corner icon, the icon name and move
+        /// up/down arrow buttons on its right side. Blish HUD's MenuItem only draws a checkbox
+        /// or an icon (not both) and has no padding controls, so the row layout is painted here.
         /// </summary>
         private sealed class CornerIconMenuItem : MenuItem
         {
-            private const int ICON_PADDING   = 10;
-            private const int ICON_SIZE      = 32;
-            private const int CHECKBOX_SPACE = 42;
+            private const int ICON_PADDING       = 10;
+            private const int ICON_SIZE          = 32;
+            private const int CHECKBOX_SPACE     = 42;
+            private const int MOVE_BUTTONS_SPACE = 68;
+            private const int ARROW_SIZE         = 24;
+            private const int ARROW_MARGIN       = 8;
+            private const int ARROW_SPACING      = 4;
 
-            public CornerIconMenuItem(string text, CornerIcon cornerIcon) : base(text, cornerIcon.Icon) { }
+            private static readonly AsyncTexture2D _textureArrow = AsyncTexture2D.FromAssetId(156057);
+
+            private readonly Action<int> _moveAction;
+
+            public bool CanMoveUp   { get; set; }
+            public bool CanMoveDown { get; set; }
+
+            public CornerIconMenuItem(string text, CornerIcon cornerIcon, Action<int> moveAction) : base(text, cornerIcon.Icon)
+            {
+                _moveAction = moveAction;
+            }
 
             private Rectangle CheckboxBounds => new Rectangle(ICON_PADDING,
                                                               this.MenuItemHeight / 2 - ICON_SIZE / 2,
                                                               ICON_SIZE,
                                                               ICON_SIZE);
+
+            private Rectangle UpButtonBounds
+            {
+                get
+                {
+                    int left = this.Width - ARROW_MARGIN - ARROW_SIZE - ARROW_SPACING - ARROW_SIZE;
+
+                    return new Rectangle(left,
+                                         this.Height / 2 - ARROW_SIZE / 2,
+                                         ARROW_SIZE,
+                                         ARROW_SIZE);
+                }
+            }
+
+            private Rectangle DownButtonBounds => new Rectangle(this.UpButtonBounds.Right + ARROW_SPACING,
+                                                                this.Height / 2 - ARROW_SIZE / 2,
+                                                                ARROW_SIZE,
+                                                                ARROW_SIZE);
 
             public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
             {
@@ -238,13 +279,68 @@ namespace entrhopi.CornerIconManager
                     currentLeftSidePadding += ICON_SIZE + ICON_PADDING;
                 }
 
+                int rightPadding = _moveAction != null ? MOVE_BUTTONS_SPACE : 0;
+
                 spriteBatch.DrawStringOnCtrl(this,
                                              _text,
                                              Content.DefaultFont16,
-                                             new Rectangle(currentLeftSidePadding, 0, this.Width - (currentLeftSidePadding - ICON_PADDING), this.MenuItemHeight),
+                                             new Rectangle(currentLeftSidePadding, 0, this.Width - (currentLeftSidePadding - ICON_PADDING) - rightPadding, this.MenuItemHeight),
                                              _textColor,
                                              true,
                                              true);
+
+                if (_moveAction != null)
+                {
+                    DrawMoveArrow(spriteBatch, this.UpButtonBounds,   MathHelper.Pi, this.CanMoveUp);
+                    DrawMoveArrow(spriteBatch, this.DownButtonBounds, 0f,            this.CanMoveDown);
+                }
+            }
+
+            private void DrawMoveArrow(SpriteBatch spriteBatch, Rectangle bounds, float rotation, bool enabled)
+            {
+                // MonoGame treats the destination rectangle's location as the rotation pivot, so
+                // pivot the draw around the center of the clickable bounds and rotate around the
+                // center of the actual texture.
+                var drawBounds = new Rectangle(bounds.Center.X, bounds.Center.Y, bounds.Width, bounds.Height);
+                var origin     = new Vector2(_textureArrow.Width / 2f, _textureArrow.Height / 2f);
+
+                spriteBatch.DrawOnCtrl(this,
+                                       _textureArrow,
+                                       drawBounds,
+                                       null,
+                                       Color.White * (enabled ? 0.85f : 0.2f),
+                                       rotation,
+                                       origin);
+            }
+
+            protected override void OnClick(MouseEventArgs e)
+            {
+                if (_moveAction != null)
+                {
+                    if (this.UpButtonBounds.Contains(this.RelativeMousePosition))
+                    {
+                        if (this.CanMoveUp)
+                        {
+                            Content.PlaySoundEffectByName("button-click");
+                            _moveAction(-1);
+                        }
+
+                        return;
+                    }
+
+                    if (this.DownButtonBounds.Contains(this.RelativeMousePosition))
+                    {
+                        if (this.CanMoveDown)
+                        {
+                            Content.PlaySoundEffectByName("button-click");
+                            _moveAction(1);
+                        }
+
+                        return;
+                    }
+                }
+
+                base.OnClick(e);
             }
         }
     }

@@ -20,6 +20,8 @@ namespace entrhopi.CornerIconManager
     {
         private static readonly Logger Logger = Logger.GetLogger<CornerIconController>();
 
+        private const int ORDER_PRIORITY_BASE = int.MaxValue - 100;
+        private const int ORDER_PRIORITY_STEP = 10;
         private const int DECLUTTER_PRIORITY_BASE = int.MinValue;
 
         private readonly object _sync = new object();
@@ -257,6 +259,22 @@ namespace entrhopi.CornerIconManager
 
             StoreDeclutterState(tracked);
             ApplyIconState(tracked);
+        }
+
+        public void MoveCornerIcon(CornerIcon cornerIcon, int offset)
+        {
+            List<CornerIcon> orderedIcons = GetAllIcons().Where(icon => !IsExempt(icon)).ToList();
+            int index = orderedIcons.IndexOf(cornerIcon);
+            int newIndex = index + offset;
+
+            if (index < 0 || newIndex < 0 || newIndex >= orderedIcons.Count) return;
+
+            CornerIcon swappedIcon = orderedIcons[newIndex];
+            orderedIcons[newIndex] = orderedIcons[index];
+            orderedIcons[index] = swappedIcon;
+
+            ApplyCornerIconOrder(orderedIcons);
+            NotifyChanged();
         }
 
         public void ToggleDeclutterEnabled()
@@ -517,6 +535,33 @@ namespace entrhopi.CornerIconManager
             ApplyIconState(tracked);
         }
 
+        private void ApplyCornerIconOrder(IList<CornerIcon> orderedCornerIcons)
+        {
+            for (int i = 0; i < orderedCornerIcons.Count; i++)
+            {
+                CornerIcon cornerIcon = orderedCornerIcons[i];
+                TrackedCornerIcon tracked;
+
+                lock (_sync)
+                {
+                    if (!_tracked.TryGetValue(cornerIcon, out tracked)) continue;
+                }
+
+                if (tracked.Exempt) continue;
+
+                tracked.OrderPriority = ORDER_PRIORITY_BASE - i * ORDER_PRIORITY_STEP;
+
+                string liveName = ResolveLiveName(cornerIcon);
+
+                if (!string.IsNullOrEmpty(liveName))
+                {
+                    tracked.ResolvedName = liveName;
+                }
+
+                ApplyIconState(tracked);
+            }
+        }
+
         private void StoreDeclutterState(TrackedCornerIcon tracked)
         {
             if (tracked.Exempt) return;
@@ -552,6 +597,11 @@ namespace entrhopi.CornerIconManager
                 // Decluttered icons are moved behind every visible icon so the remaining icons
                 // still occupy contiguous slots in the corner icon bar.
                 return DECLUTTER_PRIORITY_BASE + (int)tracked.Sequence;
+            }
+
+            if (tracked.OrderPriority.HasValue)
+            {
+                return tracked.OrderPriority.Value;
             }
 
             return null;
@@ -624,6 +674,7 @@ namespace entrhopi.CornerIconManager
 
         private int GetListSortPriority(TrackedCornerIcon tracked)
         {
+            if (tracked.OrderPriority.HasValue) return tracked.OrderPriority.Value;
             if (tracked.OriginalPriority.HasValue) return tracked.OriginalPriority.Value;
             return tracked.Icon.Priority;
         }
@@ -644,6 +695,7 @@ namespace entrhopi.CornerIconManager
             public bool HiddenByDeclutter;
             public bool SuppressPriorityChange;
             public bool Untracked;
+            public int? OrderPriority;
             public int? OriginalPriority;
             public int? AppliedPriority;
         }
