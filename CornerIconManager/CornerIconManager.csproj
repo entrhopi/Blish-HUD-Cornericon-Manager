@@ -65,6 +65,7 @@
     <None Include="ref\_instructions.txt" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="CornerIconsView.cs" />
     <Compile Include="Module.cs" />
   </ItemGroup>
   <ItemGroup>
