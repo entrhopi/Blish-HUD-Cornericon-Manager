@@ -17,6 +17,7 @@ namespace entrhopi.CornerIconManager
     public class Module : Blish_HUD.Modules.Module
     {
         private const string DeclutteredCornerIconsSetting = "DeclutteredCornerIcons";
+        private const string CornerIconOrderSetting = "CornerIconOrder";
         private const string ToggleCornerIconDeclutterSetting = "ToggleCornerIconDeclutter";
         private const int CornerIconsTabPriority = int.MaxValue - 20;
         private const int CornerIconsTabIconAssetId = 102323;
@@ -24,6 +25,7 @@ namespace entrhopi.CornerIconManager
         private static readonly Logger Logger = Logger.GetLogger<Module>();
 
         private SettingEntry<string[]> _declutteredCornerIcons;
+        private SettingEntry<string[]> _cornerIconOrder;
         private SettingEntry<KeyBinding> _toggleCornerIconDeclutter;
 
         private CornerIconController _controller;
@@ -38,6 +40,7 @@ namespace entrhopi.CornerIconManager
             SettingCollection internalSettings = settings.AddSubCollection("Internal");
 
             _declutteredCornerIcons = internalSettings.DefineSetting(DeclutteredCornerIconsSetting, Array.Empty<string>());
+            _cornerIconOrder        = internalSettings.DefineSetting(CornerIconOrderSetting, Array.Empty<string>());
 
             _toggleCornerIconDeclutter = settings.DefineSetting(
                 ToggleCornerIconDeclutterSetting,
@@ -55,7 +58,7 @@ namespace entrhopi.CornerIconManager
                 _toggleCornerIconDeclutter.Value.Activated            += OnToggleCornerIconDeclutterActivated;
             }
 
-            _controller = new CornerIconController(_declutteredCornerIcons);
+            _controller = new CornerIconController(_declutteredCornerIcons, _cornerIconOrder);
             _controller.Start();
         }
 

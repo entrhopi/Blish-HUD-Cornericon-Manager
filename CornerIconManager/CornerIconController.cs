@@ -26,6 +26,7 @@ namespace entrhopi.CornerIconManager
 
         private readonly object _sync = new object();
         private readonly SettingEntry<string[]> _declutteredSetting;
+        private readonly SettingEntry<string[]> _orderSetting;
         private readonly Dictionary<CornerIcon, TrackedCornerIcon> _tracked = new Dictionary<CornerIcon, TrackedCornerIcon>();
         private readonly HashSet<CornerIcon> _pendingIcons = new HashSet<CornerIcon>();
 
@@ -33,6 +34,7 @@ namespace entrhopi.CornerIconManager
         private bool _started;
         private bool _declutterEnabled = true;
         private long _nextSequence;
+        private int _nextUnsavedOrderIndex;
 
         /// <summary>
         /// Raised when the list of corner icons or their order or declutter state changes in a
@@ -42,9 +44,10 @@ namespace entrhopi.CornerIconManager
 
         public bool DeclutterEnabled => _declutterEnabled;
 
-        public CornerIconController(SettingEntry<string[]> declutteredSetting)
+        public CornerIconController(SettingEntry<string[]> declutteredSetting, SettingEntry<string[]> orderSetting)
         {
             _declutteredSetting = declutteredSetting ?? throw new ArgumentNullException(nameof(declutteredSetting));
+            _orderSetting = orderSetting ?? throw new ArgumentNullException(nameof(orderSetting));
         }
 
         public void Start()
@@ -532,11 +535,28 @@ namespace entrhopi.CornerIconManager
                 tracked.Decluttered = true;
             }
 
+            string[] cornerIconOrder = _orderSetting.Value;
+
+            if (cornerIconOrder != null && cornerIconOrder.Length > 0)
+            {
+                int orderIndex = Array.FindIndex(cornerIconOrder, orderedName => string.Equals(orderedName, name, StringComparison.OrdinalIgnoreCase));
+
+                if (orderIndex < 0)
+                {
+                    // Icons that were not part of the saved order are appended after the known ones.
+                    orderIndex = cornerIconOrder.Length + _nextUnsavedOrderIndex++;
+                }
+
+                tracked.OrderPriority = ORDER_PRIORITY_BASE - orderIndex * ORDER_PRIORITY_STEP;
+            }
+
             ApplyIconState(tracked);
         }
 
         private void ApplyCornerIconOrder(IList<CornerIcon> orderedCornerIcons)
         {
+            var orderedNames = new List<string>();
+
             for (int i = 0; i < orderedCornerIcons.Count; i++)
             {
                 CornerIcon cornerIcon = orderedCornerIcons[i];
@@ -558,8 +578,15 @@ namespace entrhopi.CornerIconManager
                     tracked.ResolvedName = liveName;
                 }
 
+                if (!string.IsNullOrWhiteSpace(tracked.ResolvedName))
+                {
+                    orderedNames.Add(tracked.ResolvedName);
+                }
+
                 ApplyIconState(tracked);
             }
+
+            _orderSetting.Value = orderedNames.ToArray();
         }
 
         private void StoreDeclutterState(TrackedCornerIcon tracked)
