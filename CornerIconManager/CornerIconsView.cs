@@ -19,8 +19,10 @@ namespace entrhopi.CornerIconManager
     /// </summary>
     internal sealed class CornerIconsView : View
     {
-        private const int MENU_ITEM_HEIGHT = 40;
-        private const int ROW_PADDING      = 12;
+        private const int MENU_ITEM_HEIGHT   = 40;
+        private const int ROW_PADDING        = 12;
+        private const int RESET_BUTTON_AREA  = 42;
+        private const int RESET_BUTTON_WIDTH = 240;
 
         private readonly CornerIconController _controller;
         private readonly List<CornerIconMenuItem> _cornerIconMenuItems = new List<CornerIconMenuItem>();
@@ -29,6 +31,7 @@ namespace entrhopi.CornerIconManager
         private Panel _cornerIconsPanel;
         private Label _hintLabel;
         private Menu _cornerIconsList;
+        private StandardButton _resetButton;
         private bool _refreshQueued;
         private bool _unloaded;
 
@@ -45,7 +48,7 @@ namespace entrhopi.CornerIconManager
             {
                 ShowBorder = true,
                 Width      = buildPanel.Width,
-                Height     = buildPanel.Height,
+                Height     = buildPanel.Height - RESET_BUTTON_AREA,
                 Title      = "Corner Icons",
                 CanScroll  = true,
                 Parent     = buildPanel
@@ -70,9 +73,27 @@ namespace entrhopi.CornerIconManager
                 Parent         = _cornerIconsPanel
             };
 
+            _resetButton = new StandardButton
+            {
+                Text             = "Reset Corner Icon Settings",
+                Width            = RESET_BUTTON_WIDTH,
+                Height           = 30,
+                Left             = (buildPanel.Width - RESET_BUTTON_WIDTH) / 2,
+                Top              = _cornerIconsPanel.Bottom + 6,
+                BasicTooltipText = "Restores the corner icon order and declutter flags to their defaults.",
+                Parent           = buildPanel
+            };
+
+            _resetButton.Click += OnResetButtonClick;
+
             _controller.Changed += OnControllerChanged;
 
             BuildCornerIconMenuItems();
+        }
+
+        private void OnResetButtonClick(object sender, MouseEventArgs e)
+        {
+            _controller.ResetToDefaults();
         }
 
         private void OnControllerChanged(object sender, EventArgs e)
@@ -169,6 +190,13 @@ namespace entrhopi.CornerIconManager
             _unloaded = true;
 
             _controller.Changed -= OnControllerChanged;
+
+            if (_resetButton != null)
+            {
+                _resetButton.Click -= OnResetButtonClick;
+                _resetButton.Dispose();
+                _resetButton = null;
+            }
 
             foreach (CornerIconMenuItem menuItem in _cornerIconMenuItems)
             {

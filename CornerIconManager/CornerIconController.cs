@@ -319,6 +319,31 @@ namespace entrhopi.CornerIconManager
             NotifyChanged();
         }
 
+        public void ResetToDefaults()
+        {
+            _declutteredSetting.Value = Array.Empty<string>();
+            _orderSetting.Value = Array.Empty<string>();
+            _nextUnsavedOrderIndex = 0;
+
+            List<TrackedCornerIcon> snapshot;
+
+            lock (_sync)
+            {
+                snapshot = _tracked.Values.ToList();
+            }
+
+            foreach (TrackedCornerIcon tracked in snapshot)
+            {
+                if (tracked.Exempt) continue;
+
+                tracked.Decluttered = false;
+                tracked.OrderPriority = null;
+                ApplyIconState(tracked);
+            }
+
+            NotifyChanged();
+        }
+
         public void ToggleDeclutterEnabled()
         {
             SetDeclutterEnabled(!_declutterEnabled);
