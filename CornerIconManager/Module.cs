@@ -18,17 +18,24 @@ namespace entrhopi.CornerIconManager
 
         private static readonly Logger Logger = Logger.GetLogger<Module>();
 
+        private CornerIconController _controller;
         private WindowTab _cornerIconsTab;
 
         [ImportingConstructor]
         public Module([Import("ModuleParameters")] ModuleParameters moduleParameters) : base(moduleParameters) { }
+
+        protected override void Initialize()
+        {
+            _controller = new CornerIconController();
+            _controller.Start();
+        }
 
         protected override void OnModuleLoaded(EventArgs e)
         {
             _cornerIconsTab = Overlay.BlishHudWindow.AddTab(
                 "Corner Icons",
                 AsyncTexture2D.FromAssetId(CornerIconsTabIconAssetId),
-                () => new CornerIconsView(),
+                () => new CornerIconsView(_controller),
                 CornerIconsTabPriority);
 
             // Base handler must be called
@@ -39,6 +46,9 @@ namespace entrhopi.CornerIconManager
         protected override void Unload()
         {
             RemoveCornerIconsTab();
+
+            _controller?.Shutdown();
+            _controller = null;
         }
 
         private void RemoveCornerIconsTab()
