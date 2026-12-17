@@ -97,11 +97,34 @@ namespace entrhopi.CornerIconManager
                 ((INotifyCollectionChanged)_cornerIcons).CollectionChanged -= OnCornerIconsCollectionChanged;
             }
 
+            List<TrackedCornerIcon> snapshot;
+
             lock (_sync)
             {
+                snapshot = _tracked.Values.ToList();
+
                 foreach (CornerIcon cornerIcon in _tracked.Keys.ToList())
                 {
                     UntrackIconLocked(cornerIcon);
+                }
+            }
+
+            foreach (TrackedCornerIcon tracked in snapshot)
+            {
+                if (tracked.Exempt) continue;
+
+                if (tracked.HiddenByDeclutter)
+                {
+                    tracked.HiddenByDeclutter = false;
+                    tracked.Icon.Visible = tracked.Icon.DynamicHide;
+                }
+
+                if (tracked.AppliedPriority.HasValue)
+                {
+                    int restorePriority = tracked.OriginalPriority ?? tracked.Icon.Priority;
+                    SetIconPriority(tracked, restorePriority);
+                    tracked.AppliedPriority = null;
+                    tracked.OriginalPriority = null;
                 }
             }
 
