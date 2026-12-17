@@ -2,6 +2,7 @@ using Blish_HUD;
 using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Modules;
+using Microsoft.Xna.Framework;
 using System;
 using System.Collections;
 using System.ComponentModel.Composition;
@@ -40,6 +41,11 @@ namespace entrhopi.CornerIconManager
 
             // Base handler must be called
             base.OnModuleLoaded(e);
+        }
+
+        protected override void Update(GameTime gameTime)
+        {
+            _controller?.Update();
         }
 
         /// <inheritdoc />

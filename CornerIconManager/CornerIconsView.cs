@@ -114,13 +114,18 @@ namespace entrhopi.CornerIconManager
         {
             foreach (CornerIcon cornerIcon in _controller.GetAllIcons())
             {
+                CornerIcon currentCornerIcon = cornerIcon;
                 string name = _controller.GetName(cornerIcon);
                 string displayName = string.IsNullOrWhiteSpace(name) ? "(Unnamed)" : name;
 
                 var menuItem = new MenuItem(displayName, cornerIcon.Icon)
                 {
-                    Parent = _cornerIconsList
+                    CanCheck = true,
+                    Checked  = _controller.IsDecluttered(cornerIcon),
+                    Parent   = _cornerIconsList
                 };
+
+                menuItem.CheckedChanged += (sender, e) => _controller.SetDecluttered(currentCornerIcon, e.Checked);
 
                 _cornerIconMenuItems.Add(menuItem);
             }

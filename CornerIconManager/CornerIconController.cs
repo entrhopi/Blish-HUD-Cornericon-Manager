@@ -10,18 +10,22 @@ using System.Reflection;
 namespace entrhopi.CornerIconManager
 {
     /// <summary>
-    /// Tracks Blish HUD's loaded <see cref="CornerIcon"/>s. Blish HUD does not expose its corner
-    /// icon registry, so the registry is read from the core's private collection.
+    /// Tracks Blish HUD's loaded <see cref="CornerIcon"/>s and applies declutter state to them.
+    /// Blish HUD does not expose its corner icon registry, so the registry is read from the
+    /// core's private collection.
     /// </summary>
     internal sealed class CornerIconController
     {
         private static readonly Logger Logger = Logger.GetLogger<CornerIconController>();
+
+        private const int DECLUTTER_PRIORITY_BASE = int.MinValue;
 
         private readonly object _sync = new object();
         private readonly Dictionary<CornerIcon, TrackedCornerIcon> _tracked = new Dictionary<CornerIcon, TrackedCornerIcon>();
 
         private ObservableCollection<CornerIcon> _cornerIcons;
         private bool _started;
+        private bool _declutterEnabled = true;
         private long _nextSequence;
 
         /// <summary>
@@ -29,6 +33,8 @@ namespace entrhopi.CornerIconManager
         /// list to be rebuilt.
         /// </summary>
         public event EventHandler Changed;
+
+        public bool DeclutterEnabled => _declutterEnabled;
 
         public void Start()
         {
@@ -85,17 +91,55 @@ namespace entrhopi.CornerIconManager
         }
 
         /// <summary>
+        /// Called each frame on the main thread. Makes sure decluttered icons stay hidden when
+        /// the core's dynamic HUD handling tries to show them again.
+        /// </summary>
+        public void Update()
+        {
+            if (!_started) return;
+
+            List<TrackedCornerIcon> snapshot;
+
+            lock (_sync)
+            {
+                snapshot = _tracked.Values.ToList();
+            }
+
+            foreach (TrackedCornerIcon tracked in snapshot)
+            {
+                if (tracked.Decluttered && _declutterEnabled)
+                {
+                    tracked.HiddenByDeclutter = true;
+
+                    if (tracked.Icon.Visible)
+                    {
+                        tracked.Icon.Visible = false;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
         /// Returns all tracked corner icons in display order (highest priority first).
+        /// Decluttering an icon does not change its position in the list.
         /// </summary>
         public IReadOnlyList<CornerIcon> GetAllIcons()
         {
             lock (_sync)
             {
                 return _tracked.Values
-                               .OrderByDescending(tracked => tracked.Icon.Priority)
+                               .OrderByDescending(GetListSortPriority)
                                .ThenBy(tracked => tracked.Sequence)
                                .Select(tracked => tracked.Icon)
                                .ToList();
+            }
+        }
+
+        public bool IsDecluttered(CornerIcon cornerIcon)
+        {
+            lock (_sync)
+            {
+                return _tracked.TryGetValue(cornerIcon, out TrackedCornerIcon tracked) && tracked.Decluttered;
             }
         }
 
@@ -118,6 +162,54 @@ namespace entrhopi.CornerIconManager
             }
 
             return ResolveLiveName(cornerIcon);
+        }
+
+        public void SetDecluttered(CornerIcon cornerIcon, bool decluttered)
+        {
+            TrackedCornerIcon tracked;
+
+            lock (_sync)
+            {
+                if (!_tracked.TryGetValue(cornerIcon, out tracked)) return;
+            }
+
+            string liveName = ResolveLiveName(cornerIcon);
+
+            if (!string.IsNullOrEmpty(liveName))
+            {
+                tracked.ResolvedName = liveName;
+            }
+
+            if (tracked.Decluttered == decluttered) return;
+
+            tracked.Decluttered = decluttered;
+            ApplyIconState(tracked);
+        }
+
+        public void ToggleDeclutterEnabled()
+        {
+            SetDeclutterEnabled(!_declutterEnabled);
+        }
+
+        public void SetDeclutterEnabled(bool enabled)
+        {
+            if (_declutterEnabled == enabled) return;
+
+            _declutterEnabled = enabled;
+
+            List<TrackedCornerIcon> snapshot;
+
+            lock (_sync)
+            {
+                snapshot = _tracked.Values.ToList();
+            }
+
+            foreach (TrackedCornerIcon tracked in snapshot)
+            {
+                if (!tracked.Decluttered) continue;
+
+                ApplyIconState(tracked);
+            }
         }
 
         /// <summary>
@@ -255,6 +347,95 @@ namespace entrhopi.CornerIconManager
             _tracked.Remove(cornerIcon);
         }
 
+        private void ApplyIconState(TrackedCornerIcon tracked)
+        {
+            ApplyEffectivePriority(tracked);
+            ApplyEffectiveVisibility(tracked);
+        }
+
+        private int? GetEffectivePriority(TrackedCornerIcon tracked)
+        {
+            if (_declutterEnabled && tracked.Decluttered)
+            {
+                // Decluttered icons are moved behind every visible icon so the remaining icons
+                // still occupy contiguous slots in the corner icon bar.
+                return DECLUTTER_PRIORITY_BASE + (int)tracked.Sequence;
+            }
+
+            return null;
+        }
+
+        private void ApplyEffectivePriority(TrackedCornerIcon tracked)
+        {
+            int? effectivePriority = GetEffectivePriority(tracked);
+
+            if (effectivePriority.HasValue)
+            {
+                if (!tracked.OriginalPriority.HasValue)
+                {
+                    tracked.OriginalPriority = tracked.Icon.Priority;
+                }
+
+                int priority = effectivePriority.Value;
+
+                if (!tracked.AppliedPriority.HasValue
+                 || tracked.AppliedPriority.Value != priority
+                 || tracked.Icon.Priority != priority)
+                {
+                    SetIconPriority(tracked, priority);
+                }
+            }
+            else if (tracked.AppliedPriority.HasValue)
+            {
+                int restorePriority = tracked.OriginalPriority ?? tracked.Icon.Priority;
+
+                SetIconPriority(tracked, restorePriority);
+                tracked.AppliedPriority = null;
+                tracked.OriginalPriority = null;
+            }
+        }
+
+        private static void SetIconPriority(TrackedCornerIcon tracked, int priority)
+        {
+            tracked.AppliedPriority = priority;
+            tracked.SuppressPriorityChange = true;
+
+            try
+            {
+                tracked.Icon.Priority = priority;
+            }
+            finally
+            {
+                tracked.SuppressPriorityChange = false;
+            }
+        }
+
+        private void ApplyEffectiveVisibility(TrackedCornerIcon tracked)
+        {
+            bool shouldHide = tracked.Decluttered && _declutterEnabled;
+
+            if (shouldHide)
+            {
+                tracked.HiddenByDeclutter = true;
+
+                if (tracked.Icon.Visible)
+                {
+                    tracked.Icon.Visible = false;
+                }
+            }
+            else if (tracked.HiddenByDeclutter)
+            {
+                tracked.HiddenByDeclutter = false;
+                tracked.Icon.Visible = tracked.Icon.DynamicHide;
+            }
+        }
+
+        private int GetListSortPriority(TrackedCornerIcon tracked)
+        {
+            if (tracked.OriginalPriority.HasValue) return tracked.OriginalPriority.Value;
+            return tracked.Icon.Priority;
+        }
+
         private void NotifyChanged()
         {
             this.Changed?.Invoke(this, EventArgs.Empty);
@@ -265,6 +446,11 @@ namespace entrhopi.CornerIconManager
             public CornerIcon Icon;
             public long Sequence;
             public string ResolvedName;
+            public bool Decluttered;
+            public bool HiddenByDeclutter;
+            public bool SuppressPriorityChange;
+            public int? OriginalPriority;
+            public int? AppliedPriority;
         }
     }
 }
