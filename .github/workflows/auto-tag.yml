@@ -1,0 +1,137 @@
+name: Auto Tag and Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Create version tag and release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          git fetch --tags --force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          ensure_release() {
+            local tag="$1"
+
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Release $tag already exists; skipping."
+              return
+            fi
+
+            gh release create "$tag" \
+              --title "$tag" \
+              --generate-notes \
+              --verify-tag
+            echo "Created GitHub release $tag."
+          }
+
+          initial_tags=$(mktemp)
+          git tag --list 'v[0-9]*.[0-9]*.[0-9]*' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+            > "$initial_tags" || true
+
+          manifest="CornerIconManager/manifest.json"
+
+          commits=""
+          if [ -n "${BEFORE_SHA:-}" ] \
+            && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            commits=$(git rev-list --reverse "$BEFORE_SHA..$AFTER_SHA")
+          fi
+
+          if [ -z "$commits" ]; then
+            commits="$AFTER_SHA"
+          fi
+
+          for commit in $commits; do
+            # Only the commit subject line is checked, never the description/body.
+            subject=$(git log -1 --format=%s "$commit")
+
+            if printf '%s' "$subject" | grep -qiE '(^|[^A-Za-z0-9_])#major($|[^A-Za-z0-9_])'; then
+              bump="major"
+            elif printf '%s' "$subject" | grep -qiE '(^|[^A-Za-z0-9_])#minor($|[^A-Za-z0-9_])'; then
+              bump="minor"
+            elif printf '%s' "$subject" | grep -qiE '(^|[^A-Za-z0-9_])#patch($|[^A-Za-z0-9_])'; then
+              bump="patch"
+            else
+              continue
+            fi
+
+            # Keep re-runs from tagging the same commit twice, but make sure the
+            # existing tag has a GitHub release.
+            existing_tag=$(git tag --contains "$commit" \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | grep -Fxf "$initial_tags" \
+              | sort -V \
+              | head -n 1 || true)
+
+            if [ -n "$existing_tag" ]; then
+              echo "Commit $commit is already included in $existing_tag; ensuring release exists."
+              ensure_release "$existing_tag"
+              continue
+            fi
+
+            latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V \
+              | tail -n 1 || true)
+
+            if [ -z "$latest" ]; then
+              latest="v0.0.0"
+            fi
+
+            version="${latest#v}"
+            IFS=. read -r major minor patch <<< "$version"
+
+            case "$bump" in
+              major) major=$((major + 1)); minor=0; patch=0 ;;
+              minor) minor=$((minor + 1)); patch=0 ;;
+              patch) patch=$((patch + 1)) ;;
+            esac
+
+            new_version="${major}.${minor}.${patch}"
+            tag="v${new_version}"
+
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "Tag $tag already exists; skipping commit $commit."
+              continue
+            fi
+
+            if [ -f "$manifest" ]; then
+              sed -i -E '0,/"version"[[:space:]]*:[[:space:]]*"[^"]+"/s//"version": "'"$new_version"'"/' "$manifest"
+            fi
+
+            if ! git diff --quiet -- "$manifest"; then
+              git add "$manifest"
+              git commit -m "Release $tag"
+              git push origin HEAD:main
+            fi
+
+            git tag -a "$tag" -m "Release $tag" HEAD
+            git push origin "refs/tags/$tag"
+            echo "Created and pushed $tag for $commit ($subject)"
+
+            ensure_release "$tag"
+          done
