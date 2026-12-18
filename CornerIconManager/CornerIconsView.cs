@@ -152,8 +152,8 @@ namespace entrhopi.CornerIconManager
                 Parent         = _positioningRoot
             };
 
-            _xRow = CreateAxisRow("X", rowWidth, () => _positioner.X, () => _positioner.MaxX, _positioner.SetX);
-            _yRow = CreateAxisRow("Y", rowWidth, () => _positioner.Y, () => _positioner.MaxY, _positioner.SetY);
+            _xRow = MakeAxisRow("X", rowWidth, () => _positioner.X, () => _positioner.MaxX, _positioner.SetX);
+            _yRow = MakeAxisRow("Y", rowWidth, () => _positioner.Y, () => _positioner.MaxY, _positioner.SetY);
 
             _resetPositionButton = new StandardButton
             {
@@ -172,7 +172,7 @@ namespace entrhopi.CornerIconManager
             _positioner.LayoutChanged += OnPositionerLayoutChanged;
 
             BuildCornerIconMenuItems();
-            SyncPositioningView();
+            SyncPositioning();
         }
 
         private void OnResetButtonClick(object sender, MouseEventArgs e)
@@ -182,8 +182,8 @@ namespace entrhopi.CornerIconManager
 
         private void OnResetPositionButtonClick(object sender, MouseEventArgs e)
         {
-            _positioner.ResetPosition();
-            SyncPositioningView();
+            _positioner.ResetToBlishDefaults();
+            SyncPositioning();
         }
 
         private void OnControllerChanged(object sender, EventArgs e)
@@ -239,7 +239,7 @@ namespace entrhopi.CornerIconManager
 
                 if (!_unloaded)
                 {
-                    SyncPositioningView();
+                    SyncPositioning();
                 }
             });
         }
@@ -265,11 +265,11 @@ namespace entrhopi.CornerIconManager
                 _positioningPanel.Title = CornerIconManagerStrings.PositioningTitle;
                 _resetPositionButton.Text = CornerIconManagerStrings.ResetPositionButton;
                 _resetPositionButton.BasicTooltipText = CornerIconManagerStrings.ResetPositionButtonTooltip;
-                SyncPositioningView();
+                SyncPositioning();
             }
         }
 
-        private AxisRow CreateAxisRow(string title, int rowWidth, Func<int> get, Func<int> max, Action<int> set)
+        private AxisRow MakeAxisRow(string title, int rowWidth, Func<int> get, Func<int> max, Action<int> set)
         {
             var row = new Panel
             {
@@ -330,19 +330,19 @@ namespace entrhopi.CornerIconManager
             data.Bar.ValueChanged += (sender, e) => {
                 if (_syncing) return;
                 set((int)e.Value);
-                SyncPositioningView();
+                SyncPositioning();
             };
 
-            EventHandler<EventArgs> commit = (sender, e) => CommitAxisText(data);
+            EventHandler<EventArgs> commit = (sender, e) => CommitText(data);
             data.Box.EnterPressed += commit;
             data.Box.InputFocusChanged += (sender, e) => {
-                if (!e.Value) CommitAxisText(data);
+                if (!e.Value) CommitText(data);
             };
 
             return data;
         }
 
-        private void CommitAxisText(AxisRow row)
+        private void CommitText(AxisRow row)
         {
             if (_syncing) return;
 
@@ -352,10 +352,10 @@ namespace entrhopi.CornerIconManager
             }
 
             // Also snaps invalid / out-of-range text back to a valid number.
-            SyncPositioningView();
+            SyncPositioning();
         }
 
-        private void SyncPositioningView()
+        private void SyncPositioning()
         {
             if (_positioningRoot == null || _xRow == null || _yRow == null) return;
 
@@ -363,18 +363,8 @@ namespace entrhopi.CornerIconManager
 
             try
             {
-                int maxX = _positioner.MaxX;
-                int maxY = _positioner.MaxY;
-                int x = _positioner.X;
-                int y = _positioner.Y;
-
-                _xRow.Bar.MaxValue = Math.Max(1, maxX);
-                _xRow.Bar.Value = x;
-                _xRow.Box.Text = x.ToString();
-
-                _yRow.Bar.MaxValue = Math.Max(1, maxY);
-                _yRow.Bar.Value = y;
-                _yRow.Box.Text = y.ToString();
+                SyncAxis(_xRow);
+                SyncAxis(_yRow);
 
                 string infoText = BuildPositionInfoText();
 
@@ -387,6 +377,13 @@ namespace entrhopi.CornerIconManager
             {
                 _syncing = false;
             }
+        }
+
+        private static void SyncAxis(AxisRow row)
+        {
+            row.Bar.MaxValue = Math.Max(1, row.Max());
+            row.Bar.Value    = row.Get();
+            row.Box.Text     = row.Get().ToString();
         }
 
         private string BuildPositionInfoText()
