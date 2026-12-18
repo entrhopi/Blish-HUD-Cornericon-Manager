@@ -15,16 +15,29 @@ namespace entrhopi.CornerIconManager
 {
     /// <summary>
     /// View used to list the loaded <see cref="CornerIcon"/>s so that they can be rearranged
-    /// and decluttered. Replicates the Corner Icons tab from Blish HUD PR #1077.
+    /// and decluttered, and to move the corner icon bar anywhere on the game window.
     /// </summary>
     internal sealed class CornerIconsView : View
     {
-        private const int MENU_ITEM_HEIGHT   = 40;
-        private const int ROW_PADDING        = 12;
-        private const int RESET_BUTTON_AREA  = 42;
-        private const int RESET_BUTTON_WIDTH = 240;
+        private const int MENU_ITEM_HEIGHT              = 40;
+        private const int ROW_PADDING                   = 12;
+        private const int COLUMN_GAP                    = 12;
+        private const int LEFT_COLUMN_PERCENT           = 52;
+        private const int RESET_BUTTON_AREA             = 42;
+        private const int RESET_BUTTON_WIDTH            = 240;
+        private const int RESET_POSITION_BUTTON_WIDTH   = 200;
 
-        private readonly CornerIconController _controller = null;
+        private const int POSITION_ROOT_PADDING         = 10;
+        private const int POSITION_ROW_HEIGHT           = 32;
+        private const int POSITION_CONTROL_HEIGHT       = 27;
+        private const int POSITION_ROW_SPACING          = 8;
+        private const int POSITION_LABEL_WIDTH          = 20;
+        private const int POSITION_TEXTBOX_WIDTH        = 80;
+        private const int POSITION_UNIT_WIDTH           = 22;
+        private const int POSITION_SLIDER_MIN_WIDTH     = 80;
+
+        private readonly CornerIconController _controller;
+        private readonly CornerIconPositioner _positioner;
         private readonly List<CornerIconMenuItem> _cornerIconMenuItems = new List<CornerIconMenuItem>();
         private readonly object _refreshLock = new object();
 
@@ -32,23 +45,41 @@ namespace entrhopi.CornerIconManager
         private Label _hintLabel;
         private Menu _cornerIconsList;
         private StandardButton _resetButton;
+
+        private Panel _positioningPanel;
+        private FlowPanel _positioningRoot;
+        private Label _positionInfoLabel;
+        private AxisRow _xRow;
+        private AxisRow _yRow;
+        private StandardButton _resetPositionButton;
+
         private bool _refreshQueued;
+        private bool _positionSyncQueued;
+        private bool _syncing;
         private bool _unloaded;
 
-        public CornerIconsView(CornerIconController controller)
+        public CornerIconsView(CornerIconController controller, CornerIconPositioner positioner)
         {
             _controller = controller ?? throw new ArgumentNullException(nameof(controller));
+            _positioner = positioner ?? throw new ArgumentNullException(nameof(positioner));
         }
 
         protected override void Build(Container buildPanel)
         {
             _unloaded = false;
 
+            int contentHeight = buildPanel.Height - RESET_BUTTON_AREA;
+            int availableWidth = buildPanel.Width;
+            int leftWidth = Math.Max(0, (int)Math.Round((availableWidth - COLUMN_GAP) * (LEFT_COLUMN_PERCENT / 100.0)));
+            int rightWidth = Math.Max(0, availableWidth - COLUMN_GAP - leftWidth);
+            int rightLeft = leftWidth + COLUMN_GAP;
+
+            // Left column: corner icon list and declutter controls.
             _cornerIconsPanel = new Panel
             {
                 ShowBorder = true,
-                Width      = buildPanel.Width,
-                Height     = buildPanel.Height - RESET_BUTTON_AREA,
+                Width      = leftWidth,
+                Height     = contentHeight,
                 Title      = CornerIconManagerStrings.TabName,
                 CanScroll  = true,
                 Parent     = buildPanel
@@ -58,11 +89,13 @@ namespace entrhopi.CornerIconManager
 
             _hintLabel = new Label
             {
-                Text      = CornerIconManagerStrings.Hint,
-                Width     = contentWidth,
-                Height    = 28,
-                TextColor = Color.LightGray,
-                Parent    = _cornerIconsPanel
+                Width          = contentWidth,
+                Text           = CornerIconManagerStrings.Hint,
+                WrapText       = true,
+                AutoSizeWidth  = false,
+                AutoSizeHeight = true,
+                TextColor      = Color.LightGray,
+                Parent         = _cornerIconsPanel
             };
 
             _cornerIconsList = new Menu
@@ -78,17 +111,68 @@ namespace entrhopi.CornerIconManager
                 Text             = CornerIconManagerStrings.ResetButton,
                 Width            = RESET_BUTTON_WIDTH,
                 Height           = 30,
-                Left             = (buildPanel.Width - RESET_BUTTON_WIDTH) / 2,
+                Left             = Math.Max(0, (leftWidth - RESET_BUTTON_WIDTH) / 2),
                 Top              = _cornerIconsPanel.Bottom + 6,
                 BasicTooltipText = CornerIconManagerStrings.ResetButtonTooltip,
                 Parent           = buildPanel
             };
 
-            _resetButton.Click += OnResetButtonClick;
+            // Right column: corner icon bar positioning.
+            _positioningPanel = new Panel
+            {
+                ShowBorder = true,
+                Width      = rightWidth,
+                Height     = contentHeight,
+                Left       = rightLeft,
+                Top        = 0,
+                Title      = CornerIconManagerStrings.PositioningTitle,
+                Parent     = buildPanel
+            };
 
+            _positioningRoot = new FlowPanel
+            {
+                Location            = Point.Zero,
+                Size                = _positioningPanel.ContentRegion.Size,
+                FlowDirection       = ControlFlowDirection.SingleTopToBottom,
+                ControlPadding      = new Vector2(0, POSITION_ROW_SPACING),
+                OuterControlPadding = new Vector2(POSITION_ROOT_PADDING, POSITION_ROOT_PADDING),
+                Parent              = _positioningPanel
+            };
+
+            int rowWidth = Math.Max(0, _positioningRoot.Width - (POSITION_ROOT_PADDING * 2));
+
+            _positionInfoLabel = new Label
+            {
+                Width          = rowWidth,
+                Text           = BuildPositionInfoText(),
+                WrapText       = true,
+                AutoSizeWidth  = false,
+                AutoSizeHeight = true,
+                TextColor      = Color.LightGray,
+                Parent         = _positioningRoot
+            };
+
+            _xRow = CreateAxisRow("X", rowWidth, () => _positioner.X, () => _positioner.MaxX, _positioner.SetX);
+            _yRow = CreateAxisRow("Y", rowWidth, () => _positioner.Y, () => _positioner.MaxY, _positioner.SetY);
+
+            _resetPositionButton = new StandardButton
+            {
+                Text             = CornerIconManagerStrings.ResetPositionButton,
+                Width            = RESET_POSITION_BUTTON_WIDTH,
+                Height           = 30,
+                Left             = rightLeft + Math.Max(0, (rightWidth - RESET_POSITION_BUTTON_WIDTH) / 2),
+                Top              = _positioningPanel.Bottom + 6,
+                BasicTooltipText = CornerIconManagerStrings.ResetPositionButtonTooltip,
+                Parent           = buildPanel
+            };
+
+            _resetButton.Click += OnResetButtonClick;
+            _resetPositionButton.Click += OnResetPositionButtonClick;
             _controller.Changed += OnControllerChanged;
+            _positioner.LayoutChanged += OnPositionerLayoutChanged;
 
             BuildCornerIconMenuItems();
+            SyncPositioningView();
         }
 
         private void OnResetButtonClick(object sender, MouseEventArgs e)
@@ -96,9 +180,20 @@ namespace entrhopi.CornerIconManager
             _controller.ResetToDefaults();
         }
 
+        private void OnResetPositionButtonClick(object sender, MouseEventArgs e)
+        {
+            _positioner.ResetPosition();
+            SyncPositioningView();
+        }
+
         private void OnControllerChanged(object sender, EventArgs e)
         {
             QueueRefresh();
+        }
+
+        private void OnPositionerLayoutChanged(object sender, EventArgs e)
+        {
+            QueuePositionSync();
         }
 
         private void QueueRefresh()
@@ -125,21 +220,185 @@ namespace entrhopi.CornerIconManager
             });
         }
 
+        private void QueuePositionSync()
+        {
+            if (_unloaded) return;
+
+            lock (_refreshLock)
+            {
+                if (_positionSyncQueued) return;
+                _positionSyncQueued = true;
+            }
+
+            GameService.Overlay.QueueMainThreadUpdate(_ =>
+            {
+                lock (_refreshLock)
+                {
+                    _positionSyncQueued = false;
+                }
+
+                if (!_unloaded)
+                {
+                    SyncPositioningView();
+                }
+            });
+        }
+
         private void RefreshView()
         {
             if (_cornerIconsPanel == null) return;
 
             _cornerIconsPanel.Title = CornerIconManagerStrings.TabName;
-            _hintLabel.Text = CornerIconManagerStrings.Hint;
             _resetButton.Text = CornerIconManagerStrings.ResetButton;
             _resetButton.BasicTooltipText = CornerIconManagerStrings.ResetButtonTooltip;
 
             int contentWidth = _cornerIconsPanel.ContentRegion.Width - (ROW_PADDING * 2);
             _hintLabel.Width = contentWidth;
+            _hintLabel.Text = CornerIconManagerStrings.Hint;
             _cornerIconsList.Width = contentWidth;
             _cornerIconsList.Top = _hintLabel.Bottom;
 
             RefreshCornerIconMenuItems();
+
+            if (_positioningPanel != null)
+            {
+                _positioningPanel.Title = CornerIconManagerStrings.PositioningTitle;
+                _resetPositionButton.Text = CornerIconManagerStrings.ResetPositionButton;
+                _resetPositionButton.BasicTooltipText = CornerIconManagerStrings.ResetPositionButtonTooltip;
+                SyncPositioningView();
+            }
+        }
+
+        private AxisRow CreateAxisRow(string title, int rowWidth, Func<int> get, Func<int> max, Action<int> set)
+        {
+            var row = new Panel
+            {
+                Size   = new Point(rowWidth, POSITION_ROW_HEIGHT),
+                Parent = _positioningRoot
+            };
+
+            int controlTop = (POSITION_ROW_HEIGHT - POSITION_CONTROL_HEIGHT) / 2;
+
+            new Label
+            {
+                Text              = title,
+                Location          = new Point(0, controlTop),
+                Size              = new Point(POSITION_LABEL_WIDTH, POSITION_CONTROL_HEIGHT),
+                VerticalAlignment = VerticalAlignment.Middle,
+                Parent            = row
+            };
+
+            int fixedWidth = POSITION_LABEL_WIDTH + POSITION_TEXTBOX_WIDTH + POSITION_UNIT_WIDTH + (POSITION_ROW_SPACING * 3);
+            int sliderWidth = Math.Max(POSITION_SLIDER_MIN_WIDTH, rowWidth - fixedWidth);
+            int sliderLeft = POSITION_LABEL_WIDTH + POSITION_ROW_SPACING;
+            int boxLeft = sliderLeft + sliderWidth + POSITION_ROW_SPACING;
+            int unitLeft = boxLeft + POSITION_TEXTBOX_WIDTH + POSITION_ROW_SPACING;
+
+            var data = new AxisRow
+            {
+                Row = row,
+                Get = get,
+                Max = max,
+                Set = set
+            };
+
+            data.Bar = new TrackBar
+            {
+                MinValue = 0,
+                MaxValue = 1,
+                Location = new Point(sliderLeft, (POSITION_ROW_HEIGHT - 16) / 2),
+                Size     = new Point(sliderWidth, 16),
+                Parent   = row
+            };
+
+            data.Box = new TextBox
+            {
+                Location = new Point(boxLeft, controlTop),
+                Size     = new Point(POSITION_TEXTBOX_WIDTH, POSITION_CONTROL_HEIGHT),
+                Parent   = row
+            };
+
+            new Label
+            {
+                Text              = "px",
+                Location          = new Point(unitLeft, controlTop),
+                Size              = new Point(POSITION_UNIT_WIDTH, POSITION_CONTROL_HEIGHT),
+                VerticalAlignment = VerticalAlignment.Middle,
+                Parent            = row
+            };
+
+            data.Bar.ValueChanged += (sender, e) => {
+                if (_syncing) return;
+                set((int)e.Value);
+                SyncPositioningView();
+            };
+
+            EventHandler<EventArgs> commit = (sender, e) => CommitAxisText(data);
+            data.Box.EnterPressed += commit;
+            data.Box.InputFocusChanged += (sender, e) => {
+                if (!e.Value) CommitAxisText(data);
+            };
+
+            return data;
+        }
+
+        private void CommitAxisText(AxisRow row)
+        {
+            if (_syncing) return;
+
+            if (int.TryParse((row.Box.Text ?? string.Empty).Trim(), out int value))
+            {
+                row.Set(value);
+            }
+
+            // Also snaps invalid / out-of-range text back to a valid number.
+            SyncPositioningView();
+        }
+
+        private void SyncPositioningView()
+        {
+            if (_positioningRoot == null || _xRow == null || _yRow == null) return;
+
+            _syncing = true;
+
+            try
+            {
+                int maxX = _positioner.MaxX;
+                int maxY = _positioner.MaxY;
+                int x = _positioner.X;
+                int y = _positioner.Y;
+
+                _xRow.Bar.MaxValue = Math.Max(1, maxX);
+                _xRow.Bar.Value = x;
+                _xRow.Box.Text = x.ToString();
+
+                _yRow.Bar.MaxValue = Math.Max(1, maxY);
+                _yRow.Bar.Value = y;
+                _yRow.Box.Text = y.ToString();
+
+                string infoText = BuildPositionInfoText();
+
+                if (_positionInfoLabel.Text != infoText)
+                {
+                    _positionInfoLabel.Text = infoText;
+                }
+            }
+            finally
+            {
+                _syncing = false;
+            }
+        }
+
+        private string BuildPositionInfoText()
+        {
+            Point resolution = _positioner.Resolution;
+            float scale = _positioner.Scale;
+
+            return string.Format(CornerIconManagerStrings.PositionInfoResolution, resolution.X, resolution.Y, scale.ToString("0.##"))
+                 + "\n"
+                 + string.Format(CornerIconManagerStrings.PositionInfoIcons, _positioner.ActiveIconCount, _positioner.BarWidthPx, _positioner.BarHeightPx)
+                 + "\n"
+                 + string.Format(CornerIconManagerStrings.PositionInfoRange, _positioner.MaxX, _positioner.MaxY);
         }
 
         private void BuildCornerIconMenuItems()
@@ -164,7 +423,9 @@ namespace entrhopi.CornerIconManager
                     Checked          = _controller.IsDecluttered(cornerIcon),
                     CanMoveUp        = index > 0,
                     CanMoveDown      = index >= 0 && index < orderedIcons.Count - 1,
-                    BasicTooltipText = isExempt ? $"{displayName}\n\n{CornerIconManagerStrings.ExemptTooltip}" : displayName,
+                    BasicTooltipText = isExempt
+                                           ? $"{displayName}\n\n{CornerIconManagerStrings.ExemptTooltip}"
+                                           : displayName,
                     Parent           = _cornerIconsList
                 };
 
@@ -193,12 +454,20 @@ namespace entrhopi.CornerIconManager
             _unloaded = true;
 
             _controller.Changed -= OnControllerChanged;
+            _positioner.LayoutChanged -= OnPositionerLayoutChanged;
 
             if (_resetButton != null)
             {
                 _resetButton.Click -= OnResetButtonClick;
                 _resetButton.Dispose();
                 _resetButton = null;
+            }
+
+            if (_resetPositionButton != null)
+            {
+                _resetPositionButton.Click -= OnResetPositionButtonClick;
+                _resetPositionButton.Dispose();
+                _resetPositionButton = null;
             }
 
             foreach (CornerIconMenuItem menuItem in _cornerIconMenuItems)
@@ -214,16 +483,36 @@ namespace entrhopi.CornerIconManager
                 _cornerIconsPanel = null;
             }
 
+            if (_positioningPanel != null)
+            {
+                _positioningPanel.Dispose();
+                _positioningPanel = null;
+            }
+
             _cornerIconsList = null;
             _hintLabel = null;
+            _positioningRoot = null;
+            _positionInfoLabel = null;
+            _xRow = null;
+            _yRow = null;
 
             base.Unload();
         }
 
+        private sealed class AxisRow
+        {
+            public Panel Row;
+            public TrackBar Bar;
+            public TextBox Box;
+            public Func<int> Get;
+            public Func<int> Max;
+            public Action<int> Set;
+        }
+
         /// <summary>
-        /// A <see cref="MenuItem"/> with a checkbox, the corner icon and move up/down arrow
-        /// buttons on its right side. Blish HUD's MenuItem only draws a checkbox or an icon
-        /// (not both) and has no padding controls, so the row layout is painted here.
+        /// A <see cref="MenuItem"/> with a checkbox, the corner icon, the icon name and move
+        /// up/down arrow buttons on its right side. Blish HUD's MenuItem only draws a checkbox
+        /// or an icon (not both) and has no padding controls, so the row layout is painted here.
         /// </summary>
         private sealed class CornerIconMenuItem : MenuItem
         {

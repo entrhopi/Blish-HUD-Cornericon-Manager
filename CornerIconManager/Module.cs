@@ -84,7 +84,7 @@ namespace entrhopi.CornerIconManager
             _cornerIconsTab = Overlay.BlishHudWindow.AddTab(
                 CornerIconManagerStrings.TabName,
                 AsyncTexture2D.FromAssetId(CornerIconsTabIconAssetId),
-                () => new CornerIconsView(_controller),
+                () => new CornerIconsView(_controller, _positioner),
                 CornerIconsTabPriority);
 
             Overlay.UserLocaleChanged += OnUserLocaleChanged;

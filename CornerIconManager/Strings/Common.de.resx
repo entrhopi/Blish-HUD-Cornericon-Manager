@@ -36,4 +36,22 @@
   <data name="ToggleDeclutterDescription" xml:space="preserve">
     <value>Hotkey zum Ein- und Ausblenden der als ausgeblendet markierten Corner Icons</value>
   </data>
+  <data name="PositioningTitle" xml:space="preserve">
+    <value>Positionierung</value>
+  </data>
+  <data name="PositionInfoResolution" xml:space="preserve">
+    <value>Spielauflösung: {0} x {1}  |  UI-Skalierung: {2}</value>
+  </data>
+  <data name="PositionInfoIcons" xml:space="preserve">
+    <value>Aktive Icons: {0}  |  Leisten-Größe: {1} x {2} px</value>
+  </data>
+  <data name="PositionInfoRange" xml:space="preserve">
+    <value>Erlaubter Bereich:  X 0 - {0}  |  Y 0 - {1}  (0,0 = oben links)</value>
+  </data>
+  <data name="ResetPositionButton" xml:space="preserve">
+    <value>Position zurücksetzen</value>
+  </data>
+  <data name="ResetPositionButtonTooltip" xml:space="preserve">
+    <value>Setzt die Corner-Icon-Leiste auf die Standardposition von Blish HUD zurück.</value>
+  </data>
 </root>

@@ -36,4 +36,22 @@
   <data name="ToggleDeclutterDescription" xml:space="preserve">
     <value>Set keybind to show or hide the corner icons flagged as decluttered</value>
   </data>
+  <data name="PositioningTitle" xml:space="preserve">
+    <value>Positioning</value>
+  </data>
+  <data name="PositionInfoResolution" xml:space="preserve">
+    <value>Game resolution: {0} x {1}  |  UI scale: {2}</value>
+  </data>
+  <data name="PositionInfoIcons" xml:space="preserve">
+    <value>Active icons: {0}  |  Bar size: {1} x {2} px</value>
+  </data>
+  <data name="PositionInfoRange" xml:space="preserve">
+    <value>Allowed range:  X 0 - {0}  |  Y 0 - {1}  (0,0 = top-left)</value>
+  </data>
+  <data name="ResetPositionButton" xml:space="preserve">
+    <value>Reset Position</value>
+  </data>
+  <data name="ResetPositionButtonTooltip" xml:space="preserve">
+    <value>Restores the corner icon bar to Blish HUD's default position.</value>
+  </data>
 </root>

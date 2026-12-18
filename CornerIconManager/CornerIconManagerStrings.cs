@@ -39,5 +39,12 @@ namespace entrhopi.CornerIconManager
         public static string ResetButtonTooltip => Get(nameof(ResetButtonTooltip));
         public static string ToggleDeclutterDisplayName => Get(nameof(ToggleDeclutterDisplayName));
         public static string ToggleDeclutterDescription => Get(nameof(ToggleDeclutterDescription));
+
+        public static string PositioningTitle => Get(nameof(PositioningTitle));
+        public static string PositionInfoResolution => Get(nameof(PositionInfoResolution));
+        public static string PositionInfoIcons => Get(nameof(PositionInfoIcons));
+        public static string PositionInfoRange => Get(nameof(PositionInfoRange));
+        public static string ResetPositionButton => Get(nameof(ResetPositionButton));
+        public static string ResetPositionButtonTooltip => Get(nameof(ResetPositionButtonTooltip));
     }
 }

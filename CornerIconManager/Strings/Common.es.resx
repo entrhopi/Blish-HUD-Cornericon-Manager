@@ -36,4 +36,22 @@
   <data name="ToggleDeclutterDescription" xml:space="preserve">
     <value>Asigna una tecla para mostrar u ocultar los iconos de esquina marcados como ocultos</value>
   </data>
+  <data name="PositioningTitle" xml:space="preserve">
+    <value>Posicionamiento</value>
+  </data>
+  <data name="PositionInfoResolution" xml:space="preserve">
+    <value>Resolución del juego: {0} x {1}  |  Escala de la interfaz: {2}</value>
+  </data>
+  <data name="PositionInfoIcons" xml:space="preserve">
+    <value>Iconos activos: {0}  |  Tamaño de la barra: {1} x {2} px</value>
+  </data>
+  <data name="PositionInfoRange" xml:space="preserve">
+    <value>Rango permitido:  X 0 - {0}  |  Y 0 - {1}  (0,0 = arriba a la izquierda)</value>
+  </data>
+  <data name="ResetPositionButton" xml:space="preserve">
+    <value>Restablecer posición</value>
+  </data>
+  <data name="ResetPositionButtonTooltip" xml:space="preserve">
+    <value>Restaura la posición predeterminada de la barra de iconos de esquina de Blish HUD.</value>
+  </data>
 </root>

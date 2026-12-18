@@ -36,4 +36,22 @@
   <data name="ToggleDeclutterDescription" xml:space="preserve">
     <value>Définissez un raccourci pour afficher ou masquer les icônes de coin marquées comme masquées</value>
   </data>
+  <data name="PositioningTitle" xml:space="preserve">
+    <value>Positionnement</value>
+  </data>
+  <data name="PositionInfoResolution" xml:space="preserve">
+    <value>Résolution du jeu : {0} x {1}  |  Échelle de l'interface : {2}</value>
+  </data>
+  <data name="PositionInfoIcons" xml:space="preserve">
+    <value>Icônes actives : {0}  |  Taille de la barre : {1} x {2} px</value>
+  </data>
+  <data name="PositionInfoRange" xml:space="preserve">
+    <value>Plage autorisée :  X 0 - {0}  |  Y 0 - {1}  (0,0 = en haut à gauche)</value>
+  </data>
+  <data name="ResetPositionButton" xml:space="preserve">
+    <value>Réinitialiser la position</value>
+  </data>
+  <data name="ResetPositionButtonTooltip" xml:space="preserve">
+    <value>Restaure la position par défaut de la barre d'icônes de coin de Blish HUD.</value>
+  </data>
 </root>
