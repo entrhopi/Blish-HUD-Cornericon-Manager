@@ -39,6 +39,7 @@ namespace entrhopi.CornerIconManager
         private readonly HashSet<CornerIcon> _pendingIcons = new HashSet<CornerIcon>();
 
         private ObservableCollection<CornerIcon> _cornerIcons;
+        private List<CornerIcon> _displayedIcons;
         private bool _pollingFallback;
         private bool _started;
         private bool _declutterEnabled = true;
@@ -117,6 +118,8 @@ namespace entrhopi.CornerIconManager
                 {
                     UntrackIconLocked(cornerIcon);
                 }
+
+                InvalidateDisplayedIconsLocked();
             }
 
             foreach (TrackedCornerIcon tracked in snapshot)
@@ -294,19 +297,25 @@ namespace entrhopi.CornerIconManager
 
         /// <summary>
         /// Returns the corner icons that currently occupy a slot in the bar, in display order.
-        /// Decluttered icons that are currently hidden are excluded.
+        /// Decluttered icons that are currently hidden are excluded. The returned list is cached
+        /// and must not be modified.
         /// </summary>
         public IReadOnlyList<CornerIcon> GetDisplayedIcons()
         {
             lock (_sync)
             {
-                return _tracked.Values
-                               .Where(tracked => !(tracked.Decluttered && _declutterEnabled))
-                               .OrderByDescending(tracked => tracked.Exempt)
-                               .ThenByDescending(GetListSortPriority)
-                               .ThenBy(tracked => tracked.Sequence)
-                               .Select(tracked => tracked.Icon)
-                               .ToList();
+                if (_displayedIcons == null)
+                {
+                    _displayedIcons = _tracked.Values
+                                              .Where(tracked => !(tracked.Decluttered && _declutterEnabled))
+                                              .OrderByDescending(tracked => tracked.Exempt)
+                                              .ThenByDescending(GetListSortPriority)
+                                              .ThenBy(tracked => tracked.Sequence)
+                                              .Select(tracked => tracked.Icon)
+                                              .ToList();
+                }
+
+                return _displayedIcons;
             }
         }
 
@@ -334,6 +343,11 @@ namespace entrhopi.CornerIconManager
 
             StoreDeclutterState(tracked);
             ApplyIconState(tracked);
+
+            lock (_sync)
+            {
+                InvalidateDisplayedIconsLocked();
+            }
         }
 
         public void MoveCornerIcon(CornerIcon cornerIcon, int offset)
@@ -374,6 +388,11 @@ namespace entrhopi.CornerIconManager
                 ApplyIconState(tracked);
             }
 
+            lock (_sync)
+            {
+                InvalidateDisplayedIconsLocked();
+            }
+
             NotifyChanged();
         }
 
@@ -386,12 +405,12 @@ namespace entrhopi.CornerIconManager
         {
             if (_declutterEnabled == enabled) return;
 
-            _declutterEnabled = enabled;
-
             List<TrackedCornerIcon> snapshot;
 
             lock (_sync)
             {
+                _declutterEnabled = enabled;
+                InvalidateDisplayedIconsLocked();
                 snapshot = _tracked.Values.ToList();
             }
 
@@ -574,6 +593,7 @@ namespace entrhopi.CornerIconManager
             };
 
             _tracked.Add(cornerIcon, tracked);
+            InvalidateDisplayedIconsLocked();
 
             cornerIcon.PropertyChanged += OnCornerIconPropertyChanged;
             cornerIcon.Disposed += OnCornerIconDisposed;
@@ -594,6 +614,7 @@ namespace entrhopi.CornerIconManager
 
             _tracked.Remove(cornerIcon);
             _pendingIcons.Remove(cornerIcon);
+            InvalidateDisplayedIconsLocked();
 
             cornerIcon.PropertyChanged -= OnCornerIconPropertyChanged;
             cornerIcon.Disposed -= OnCornerIconDisposed;
@@ -669,6 +690,10 @@ namespace entrhopi.CornerIconManager
                     if (!_tracked.TryGetValue(cornerIcon, out TrackedCornerIcon tracked)) return;
                     if (tracked.Exempt || tracked.SuppressPriorityChange) return;
 
+                    // The icon's own priority participates in the list sort order until a module
+                    // order is stored, so an external priority change can reorder displayed icons.
+                    InvalidateDisplayedIconsLocked();
+
                     int currentPriority = cornerIcon.Priority;
 
                     if (tracked.AppliedPriority.HasValue)
@@ -680,6 +705,18 @@ namespace entrhopi.CornerIconManager
                         // on the next main-thread update.
                         tracked.OriginalPriority = currentPriority;
                         tracked.NeedsPriorityReapply = true;
+                    }
+                }
+            }
+            else if (e.PropertyName == nameof(CornerIcon.Icon))
+            {
+                // Priority falls back to the icon texture's hash code when no priority has been
+                // assigned, so swapping the texture can change the displayed order.
+                lock (_sync)
+                {
+                    if (_tracked.ContainsKey(cornerIcon))
+                    {
+                        InvalidateDisplayedIconsLocked();
                     }
                 }
             }
@@ -768,6 +805,11 @@ namespace entrhopi.CornerIconManager
             }
 
             ApplyIconState(tracked);
+
+            lock (_sync)
+            {
+                InvalidateDisplayedIconsLocked();
+            }
         }
 
         private void ApplyCornerIconOrder(IList<CornerIcon> orderedCornerIcons)
@@ -801,6 +843,11 @@ namespace entrhopi.CornerIconManager
                 }
 
                 ApplyIconState(tracked);
+            }
+
+            lock (_sync)
+            {
+                InvalidateDisplayedIconsLocked();
             }
 
             _orderSetting.Value = orderedNames.ToArray();
@@ -926,6 +973,11 @@ namespace entrhopi.CornerIconManager
         }
 
         #endregion
+
+        private void InvalidateDisplayedIconsLocked()
+        {
+            _displayedIcons = null;
+        }
 
         private void NotifyChanged()
         {
