@@ -63,4 +63,16 @@
   <data name="SettingsHint" xml:space="preserve">
     <value>Le tri, le masquage, le positionnement des icônes de coin et le raccourci de masquage se trouvent dans l'onglet « Icônes de coin ».</value>
   </data>
+  <data name="MoveUpTooltip" xml:space="preserve">
+    <value>Déplacer la barre au point de grille suivant vers le haut</value>
+  </data>
+  <data name="MoveDownTooltip" xml:space="preserve">
+    <value>Déplacer la barre au point de grille suivant vers le bas</value>
+  </data>
+  <data name="MoveLeftTooltip" xml:space="preserve">
+    <value>Déplacer la barre au point de grille suivant vers la gauche</value>
+  </data>
+  <data name="MoveRightTooltip" xml:space="preserve">
+    <value>Déplacer la barre au point de grille suivant vers la droite</value>
+  </data>
 </root>

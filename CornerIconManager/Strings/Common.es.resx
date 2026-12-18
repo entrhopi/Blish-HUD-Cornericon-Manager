@@ -63,4 +63,16 @@
   <data name="SettingsHint" xml:space="preserve">
     <value>La ordenación, ocultación, posición de los iconos de esquina y la tecla de ocultación están en la pestaña «Iconos de esquina».</value>
   </data>
+  <data name="MoveUpTooltip" xml:space="preserve">
+    <value>Mover la barra al siguiente punto de la cuadrícula hacia arriba</value>
+  </data>
+  <data name="MoveDownTooltip" xml:space="preserve">
+    <value>Mover la barra al siguiente punto de la cuadrícula hacia abajo</value>
+  </data>
+  <data name="MoveLeftTooltip" xml:space="preserve">
+    <value>Mover la barra al siguiente punto de la cuadrícula hacia la izquierda</value>
+  </data>
+  <data name="MoveRightTooltip" xml:space="preserve">
+    <value>Mover la barra al siguiente punto de la cuadrícula hacia la derecha</value>
+  </data>
 </root>

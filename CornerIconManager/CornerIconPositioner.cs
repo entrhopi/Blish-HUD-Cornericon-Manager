@@ -24,6 +24,12 @@ namespace entrhopi.CornerIconManager
         /// </summary>
         internal const int FOLLOW_BLISH_DEFAULT = -1;
 
+        /// <summary>
+        /// Distance in game-window pixels the corner icon bar moves per step from the
+        /// directional control pad.
+        /// </summary>
+        internal const int MOVE_STEP_PX = 30;
+
         private readonly CornerIconController _controller;
         private readonly SettingEntry<int>    _x; // pixels from the left edge of the game window
         private readonly SettingEntry<int>    _y; // pixels from the top edge of the game window
@@ -151,6 +157,39 @@ namespace entrhopi.CornerIconManager
         {
             _x.Value = FOLLOW_BLISH_DEFAULT;
             _y.Value = FOLLOW_BLISH_DEFAULT;
+        }
+
+        /// <summary>
+        /// Moves the bar along the pressed axis to the next grid line (multiples of
+        /// <see cref="MOVE_STEP_PX"/> measured from the top-left corner of the game window)
+        /// in that direction. The other axis is left unchanged.
+        /// </summary>
+        public void MoveByGrid(int stepX, int stepY)
+        {
+            if (stepX != 0)
+            {
+                SetX(SnapToNextGridLine(X, stepX));
+            }
+            else if (stepY != 0)
+            {
+                SetY(SnapToNextGridLine(Y, stepY));
+            }
+        }
+
+        private static int SnapToNextGridLine(int value, int direction)
+        {
+            int remainder = value % MOVE_STEP_PX;
+
+            if (direction > 0)
+            {
+                return remainder == 0
+                           ? value + MOVE_STEP_PX
+                           : value + (MOVE_STEP_PX - remainder);
+            }
+
+            return remainder == 0
+                       ? value - MOVE_STEP_PX
+                       : value - remainder;
         }
 
         // ---------------------------------------------------------------- positioning

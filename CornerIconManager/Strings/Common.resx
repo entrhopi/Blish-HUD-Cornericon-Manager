@@ -63,4 +63,16 @@
   <data name="SettingsHint" xml:space="preserve">
     <value>Corner icon sorting, decluttering, positioning and the declutter keybind are in the Corner Icons tab.</value>
   </data>
+  <data name="MoveUpTooltip" xml:space="preserve">
+    <value>Move the bar to the next grid point up</value>
+  </data>
+  <data name="MoveDownTooltip" xml:space="preserve">
+    <value>Move the bar to the next grid point down</value>
+  </data>
+  <data name="MoveLeftTooltip" xml:space="preserve">
+    <value>Move the bar to the next grid point left</value>
+  </data>
+  <data name="MoveRightTooltip" xml:space="preserve">
+    <value>Move the bar to the next grid point right</value>
+  </data>
 </root>

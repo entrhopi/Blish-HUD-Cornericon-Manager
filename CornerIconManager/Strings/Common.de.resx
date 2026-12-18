@@ -63,4 +63,16 @@
   <data name="SettingsHint" xml:space="preserve">
     <value>Sortierung, Ausblenden, Positionierung der Corner Icons und der Hotkey zum Umschalten befinden sich im Tab „Corner Icons“.</value>
   </data>
+  <data name="MoveUpTooltip" xml:space="preserve">
+    <value>Leiste zum nächsten Rasterpunkt nach oben verschieben</value>
+  </data>
+  <data name="MoveDownTooltip" xml:space="preserve">
+    <value>Leiste zum nächsten Rasterpunkt nach unten verschieben</value>
+  </data>
+  <data name="MoveLeftTooltip" xml:space="preserve">
+    <value>Leiste zum nächsten Rasterpunkt nach links verschieben</value>
+  </data>
+  <data name="MoveRightTooltip" xml:space="preserve">
+    <value>Leiste zum nächsten Rasterpunkt nach rechts verschieben</value>
+  </data>
 </root>

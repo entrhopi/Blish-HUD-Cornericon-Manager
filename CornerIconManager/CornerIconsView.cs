@@ -41,6 +41,10 @@ namespace entrhopi.CornerIconManager
         private const int POSITION_UNIT_WIDTH           = 22;
         private const int POSITION_SLIDER_MIN_WIDTH     = 80;
 
+        private const int MOVE_BUTTON_SIZE              = 32;
+        private const int MOVE_BUTTON_GAP               = 4;
+        private const int MOVE_ARROW_SIZE               = 20;
+
         private readonly CornerIconController _controller;
         private readonly CornerIconPositioner _positioner;
         private readonly SettingEntry<KeyBinding> _toggleCornerIconDeclutter;
@@ -177,6 +181,8 @@ namespace entrhopi.CornerIconManager
 
             _xRow = MakeAxisRow("X", rowWidth, () => _positioner.X, () => _positioner.MaxX, _positioner.SetX);
             _yRow = MakeAxisRow("Y", rowWidth, () => _positioner.Y, () => _positioner.MaxY, _positioner.SetY);
+
+            CreateMovePad(rowWidth);
 
             _resetPositionButton = new StandardButton
             {
@@ -374,6 +380,54 @@ namespace entrhopi.CornerIconManager
             return data;
         }
 
+        private void CreateMovePad(int rowWidth)
+        {
+            int padSize = (MOVE_BUTTON_SIZE * 3) + (MOVE_BUTTON_GAP * 2);
+            int padLeft = Math.Max(0, (rowWidth - padSize) / 2);
+            int secondColumn = MOVE_BUTTON_SIZE + MOVE_BUTTON_GAP;
+            int thirdColumn = secondColumn * 2;
+
+            var pad = new Panel
+            {
+                Size   = new Point(rowWidth, padSize),
+                Parent = _positioningRoot
+            };
+
+            AddDirectionButton(pad, new Point(padLeft + secondColumn,             0),                MathHelper.Pi,            CornerIconManagerStrings.MoveUpTooltip,    0, -1);
+            AddDirectionButton(pad, new Point(padLeft,                secondColumn),                MathHelper.PiOver2,       CornerIconManagerStrings.MoveLeftTooltip, -1,  0);
+            AddDirectionButton(pad, new Point(padLeft + thirdColumn,  secondColumn),               -MathHelper.PiOver2,       CornerIconManagerStrings.MoveRightTooltip,  1,  0);
+            AddDirectionButton(pad, new Point(padLeft + secondColumn, thirdColumn),                0f,                       CornerIconManagerStrings.MoveDownTooltip,   0,  1);
+
+            new Label
+            {
+                Text                = CornerIconPositioner.MOVE_STEP_PX + "px",
+                Location            = new Point(padLeft + secondColumn, secondColumn),
+                Size                = new Point(MOVE_BUTTON_SIZE, MOVE_BUTTON_SIZE),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment   = VerticalAlignment.Middle,
+                TextColor           = Color.LightGray,
+                Parent              = pad
+            };
+        }
+
+        private void AddDirectionButton(Panel pad, Point location, float rotation, string tooltip, int stepX, int stepY)
+        {
+            var button = new DirectionButton(rotation)
+            {
+                Location         = location,
+                BasicTooltipText = tooltip,
+                Parent           = pad
+            };
+
+            button.Click += (sender, e) => MoveByGrid(stepX, stepY);
+        }
+
+        private void MoveByGrid(int stepX, int stepY)
+        {
+            _positioner.MoveByGrid(stepX, stepY);
+            SyncPositioning();
+        }
+
         private void CommitText(AxisRow row)
         {
             if (_syncing) return;
@@ -543,6 +597,53 @@ namespace entrhopi.CornerIconManager
             public Func<int> Get;
             public Func<int> Max;
             public Action<int> Set;
+        }
+
+        /// <summary>
+        /// Square control pad button that draws the corner icon move arrow rotated in the
+        /// button's direction.
+        /// </summary>
+        private sealed class DirectionButton : Control
+        {
+            private static readonly AsyncTexture2D _textureArrow = AsyncTexture2D.FromAssetId(156057);
+
+            private readonly float _rotation;
+
+            public DirectionButton(float rotation)
+            {
+                _rotation = rotation;
+                this.Size = new Point(MOVE_BUTTON_SIZE, MOVE_BUTTON_SIZE);
+            }
+
+            protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds)
+            {
+                Color background = this.MouseOver ? new Color(78, 78, 78, 235) : new Color(45, 45, 45, 225);
+                Color border     = this.MouseOver ? new Color(190, 190, 190, 220) : new Color(125, 125, 125, 180);
+
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, bounds, background);
+
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(bounds.X,               bounds.Y,               bounds.Width, 1),             border);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(bounds.X,               bounds.Bottom - 1,      bounds.Width, 1),             border);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(bounds.X,               bounds.Y,               1,            bounds.Height), border);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(bounds.Right - 1,       bounds.Y,               1,            bounds.Height), border);
+
+                var arrowBounds = new Rectangle(bounds.Center.X, bounds.Center.Y, MOVE_ARROW_SIZE, MOVE_ARROW_SIZE);
+                var origin      = new Vector2(_textureArrow.Width / 2f, _textureArrow.Height / 2f);
+
+                spriteBatch.DrawOnCtrl(this,
+                                       _textureArrow,
+                                       arrowBounds,
+                                       null,
+                                       Color.White * (this.MouseOver ? 1f : 0.85f),
+                                       _rotation,
+                                       origin);
+            }
+
+            protected override void OnClick(MouseEventArgs e)
+            {
+                Content.PlaySoundEffectByName("button-click");
+                base.OnClick(e);
+            }
         }
 
         /// <summary>
