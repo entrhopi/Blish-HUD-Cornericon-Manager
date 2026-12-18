@@ -27,6 +27,7 @@ Blish HUD's module API does not expose corner icon ordering or decluttering (tho
 - The Blish HUD icon is identified via `OverlayService.BlishMenuIcon` and is never modified.
 - Bar positioning uses the X/Y slider and measured-limits approach from CustomIconLocations. Each frame it lays out the visible icons in the current order, converted from game-window pixels using Blish HUD's UI scale. Until a position is set (or after **Reset Position**), the bar follows Blish HUD's own placement. Disabling the module restores Blish HUD's layout.
 - Decluttered icons that are currently hidden are excluded from the bar measurements and leave no gap when the bar is positioned.
+- If the Nexus Shim module is enabled, the Positioning panel shows a hint that this module overrides its corner icon positioning settings.
 
 ## Credits
 

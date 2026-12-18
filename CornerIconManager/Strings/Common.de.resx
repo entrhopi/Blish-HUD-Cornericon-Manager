@@ -75,4 +75,7 @@
   <data name="MoveRightTooltip" xml:space="preserve">
     <value>Leiste zum nächsten Rasterpunkt nach rechts verschieben</value>
   </data>
+  <data name="NexusShimHint" xml:space="preserve">
+    <value>Nexus Shim erkannt: Seine Einstellungen zur Positionierung der Corner Icons werden von diesem Modul überschrieben.</value>
+  </data>
 </root>

@@ -75,4 +75,7 @@
   <data name="MoveRightTooltip" xml:space="preserve">
     <value>Déplacer la barre au point de grille suivant vers la droite</value>
   </data>
+  <data name="NexusShimHint" xml:space="preserve">
+    <value>Nexus Shim détecté : ses paramètres de positionnement des icônes de coin sont remplacés par ce module.</value>
+  </data>
 </root>

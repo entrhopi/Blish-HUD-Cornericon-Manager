@@ -75,4 +75,7 @@
   <data name="MoveRightTooltip" xml:space="preserve">
     <value>Mover la barra al siguiente punto de la cuadrícula hacia la derecha</value>
   </data>
+  <data name="NexusShimHint" xml:space="preserve">
+    <value>Nexus Shim detectado: este módulo sobrescribe sus ajustes de posicionamiento de los iconos de esquina.</value>
+  </data>
 </root>

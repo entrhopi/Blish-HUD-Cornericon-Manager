@@ -75,4 +75,7 @@
   <data name="MoveRightTooltip" xml:space="preserve">
     <value>Move the bar to the next grid point right</value>
   </data>
+  <data name="NexusShimHint" xml:space="preserve">
+    <value>Nexus Shim detected: its corner icon positioning settings are overridden by this module.</value>
+  </data>
 </root>

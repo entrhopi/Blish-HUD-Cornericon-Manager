@@ -55,5 +55,7 @@ namespace entrhopi.CornerIconManager
         public static string MoveDownTooltip => Get(nameof(MoveDownTooltip));
         public static string MoveLeftTooltip => Get(nameof(MoveLeftTooltip));
         public static string MoveRightTooltip => Get(nameof(MoveRightTooltip));
+
+        public static string NexusShimHint => Get(nameof(NexusShimHint));
     }
 }

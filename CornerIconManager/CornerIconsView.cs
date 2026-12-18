@@ -3,6 +3,7 @@ using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
 using Blish_HUD.Input;
+using Blish_HUD.Modules;
 using Blish_HUD.Settings;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -60,6 +61,7 @@ namespace entrhopi.CornerIconManager
         private Panel _positioningPanel;
         private FlowPanel _positioningRoot;
         private Label _positionInfoLabel;
+        private Label _nexusShimHintLabel;
         private AxisRow _xRow;
         private AxisRow _yRow;
         private StandardButton _resetPositionButton;
@@ -178,6 +180,20 @@ namespace entrhopi.CornerIconManager
                 TextColor      = Color.LightGray,
                 Parent         = _positioningRoot
             };
+
+            if (IsNexusShimEnabled())
+            {
+                _nexusShimHintLabel = new Label
+                {
+                    Width          = rowWidth,
+                    Text           = CornerIconManagerStrings.NexusShimHint,
+                    WrapText       = true,
+                    AutoSizeWidth  = false,
+                    AutoSizeHeight = true,
+                    TextColor      = Control.StandardColors.Yellow,
+                    Parent         = _positioningRoot
+                };
+            }
 
             _xRow = MakeAxisRow("X", rowWidth, () => _positioner.X, () => _positioner.MaxX, _positioner.SetX);
             _yRow = MakeAxisRow("Y", rowWidth, () => _positioner.Y, () => _positioner.MaxY, _positioner.SetY);
@@ -303,8 +319,34 @@ namespace entrhopi.CornerIconManager
                 _positioningPanel.Title = CornerIconManagerStrings.PositioningTitle;
                 _resetPositionButton.Text = CornerIconManagerStrings.ResetPositionButton;
                 _resetPositionButton.BasicTooltipText = CornerIconManagerStrings.ResetPositionButtonTooltip;
+
+                if (_nexusShimHintLabel != null)
+                {
+                    _nexusShimHintLabel.Text = CornerIconManagerStrings.NexusShimHint;
+                }
+
                 SyncPositioning();
             }
+        }
+
+        private static bool IsNexusShimEnabled()
+        {
+            IReadOnlyList<ModuleManager> modules = GameService.Module?.Modules;
+
+            if (modules == null) return false;
+
+            foreach (ModuleManager module in modules)
+            {
+                if (module == null || !module.Enabled || module.Manifest == null) continue;
+
+                if (string.Equals(module.Manifest.Namespace, "fs.nexusshim", StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(module.Manifest.Name, "Nexus Shim", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private AxisRow MakeAxisRow(string title, int rowWidth, Func<int> get, Func<int> max, Action<int> set)
@@ -583,6 +625,7 @@ namespace entrhopi.CornerIconManager
             _hintLabel = null;
             _positioningRoot = null;
             _positionInfoLabel = null;
+            _nexusShimHintLabel = null;
             _xRow = null;
             _yRow = null;
 
