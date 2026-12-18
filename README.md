@@ -1,18 +1,20 @@
 # Blish-HUD-Cornericon-Manager
 
-A Blish HUD module that adds corner icon sorting and decluttering, replicating [Blish-HUD PR #1077](https://github.com/blish-hud/Blish-HUD/pull/1077) from the core as a module.
+A Blish HUD module that adds corner icon sorting and decluttering, replicating [Blish-HUD PR #1077](https://github.com/blish-hud/Blish-HUD/pull/1077) from the core as a module, plus corner icon bar positioning adapted from [Arki83/CustomIconLocations](https://github.com/Arki83/CustomIconLocations).
 
 ## Features
 
 - **Corner Icons tab** in the Blish HUD window (next to the Settings tab) listing every currently loaded corner icon.
+- **Two-column layout**: the left column holds the icon list, declutter checkboxes, reorder arrows and reset button; the right column holds the bar positioning controls.
 - **Reorder icons** with the up/down arrows on each row. The order is saved and restored when icons load again.
 - **Declutter (hide) icons** by checking them. Decluttered icons stay loaded (their modules keep working), but they are hidden from the corner icon bar and no longer take up a slot in it. Uncheck the icon to show it again.
+- **Position the bar** anywhere on the game window with X/Y sliders and typed pixel values, within the limits shown for the current game resolution, UI scale and active icons. The position is saved, and **Reset Position** returns the bar to Blish HUD's default placement.
 - **Toggle keybind** (`Toggle Corner Icon Declutter` in the module settings, unbound by default) temporarily shows or hides all icons flagged as decluttered.
 - **Exempt icon**: the Blish HUD icon is always first in the bar and can not be moved or decluttered.
 - **Reset button** restores the default icon order (each icon's own priority) and clears all declutter flags.
 - Localized for English, German, French, and Spanish, following Blish HUD's configured language.
 
-Ordering and declutter flags are stored by corner icon name in the module settings and are reapplied as icons are registered, including icons created later by other modules.
+Ordering, declutter flags and position are stored in the module settings and are reapplied as icons are registered, including icons created later by other modules.
 
 ## How it works
 
@@ -22,12 +24,19 @@ Blish HUD's module API does not expose corner icon ordering or decluttering (tho
 - It applies the effective order through each icon's `Priority` (using the same high, spaced priority range as the PR) and hides decluttered icons via `Visible`, while keeping them behind all visible icons so there are no gaps in the bar.
 - Each icon's original priority is remembered and restored when an override is removed, when the module is disabled/unloaded, or when the settings are reset.
 - The Blish HUD icon is identified via `OverlayService.BlishMenuIcon` and is never modified.
+- Bar positioning uses the X/Y slider and measured-limits approach from CustomIconLocations. Each frame it lays out the visible icons in the current order, converted from game-window pixels using Blish HUD's UI scale. Until a position is set (or after **Reset Position**), the bar follows Blish HUD's own placement. Disabling the module restores Blish HUD's layout.
+- Decluttered icons that are currently hidden are excluded from the bar measurements and leave no gap when the bar is positioned.
+
+## Credits
+
+- Positioning logic adapted from [Arki83/CustomIconLocations](https://github.com/Arki83/CustomIconLocations) by Arki83 (MIT licensed). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- Corner icon sorting and decluttering behavior replicated from [Blish-HUD PR #1077](https://github.com/blish-hud/Blish-HUD/pull/1077) by entrhopi.
 
 ## Usage
 
 1. Build or install `CornerIconManager.bhm` into Blish HUD.
 2. Enable **Cornericon Manager** in the module list.
-3. Open the **Corner Icons** tab in the Blish HUD window to reorder and declutter icons.
+3. Open the **Corner Icons** tab in the Blish HUD window to reorder and declutter icons on the left and position the bar on the right.
 4. Optionally assign a keybind to **Toggle Corner Icon Declutter** in the module settings.
 
 ## Building

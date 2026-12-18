@@ -5,7 +5,7 @@
   "package": "CornerIconManager.dll",
   "manifest_version": 1,
 
-  "description": "Adds a Corner Icons tab to Blish HUD to reorder the loaded corner icons and declutter (hide) the ones you do not need. A keybind in the module settings temporarily shows or hides the icons flagged as decluttered. The Blish HUD icon itself is exempt and always stays first.",
+  "description": "Adds a Corner Icons tab to Blish HUD to reorder the loaded corner icons, declutter (hide) the ones you do not need and move the corner icon bar anywhere on screen. A keybind in the module settings temporarily shows or hides the icons flagged as decluttered. The Blish HUD icon itself is exempt and always stays first.",
   "dependencies": {
     "bh.blishhud": ">=1.3.2"
   },
@@ -14,6 +14,11 @@
     {
       "name": "entrhopi",
       "username": "entrhopi.3067"
+    },
+    {
+      "name": "Arki83",
+      "username": "rkey.7019",
+      "url": "https://github.com/Arki83"
     }
   ]
 }
