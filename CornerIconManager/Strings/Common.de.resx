@@ -60,4 +60,7 @@
   <data name="OpenCornerIconsTabButtonTooltip" xml:space="preserve">
     <value>Öffnet den Tab „Corner Icons“ im Blish-HUD-Fenster.</value>
   </data>
+  <data name="SettingsHint" xml:space="preserve">
+    <value>Sortierung, Ausblenden, Positionierung der Corner Icons und der Hotkey zum Umschalten befinden sich im Tab „Corner Icons“.</value>
+  </data>
 </root>

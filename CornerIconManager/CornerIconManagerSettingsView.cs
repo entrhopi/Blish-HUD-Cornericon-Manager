@@ -1,41 +1,61 @@
+using Blish_HUD;
 using Blish_HUD.Controls;
+using Blish_HUD.Graphics.UI;
 using Blish_HUD.Input;
-using Blish_HUD.Settings.UI.Views;
-using System.Linq;
+using Microsoft.Xna.Framework;
+using System;
 
 namespace entrhopi.CornerIconManager
 {
     /// <summary>
-    /// Module settings view shown in Blish HUD's module settings panel. Renders the module
-    /// settings through <see cref="SettingsView"/> and adds a shortcut to the Corner Icons tab.
+    /// Module settings view shown in Blish HUD's module settings panel with a shortcut to the
+    /// Corner Icons tab (which holds the icon list, positioning controls and declutter keybind).
     /// </summary>
-    internal sealed class CornerIconManagerSettingsView : SettingsView
+    internal sealed class CornerIconManagerSettingsView : View
     {
         private const int OPEN_BUTTON_WIDTH = 260;
+        private const int CONTENT_PADDING   = 10;
 
         private readonly Module _module;
-        private FlowPanel _settingsPanel;
+        private FlowPanel _root;
         private StandardButton _openCornerIconsTabButton;
 
-        public CornerIconManagerSettingsView(Module module) : base(module.SettingsManager.ModuleSettings)
+        public CornerIconManagerSettingsView(Module module)
         {
             _module = module;
         }
 
-        protected override void BuildSetting(Container buildPanel)
+        protected override void Build(Container buildPanel)
         {
-            base.BuildSetting(buildPanel);
+            _root = new FlowPanel
+            {
+                Location            = Point.Zero,
+                Size                = buildPanel.Size,
+                FlowDirection       = ControlFlowDirection.SingleTopToBottom,
+                ControlPadding      = new Vector2(0, 10),
+                OuterControlPadding = new Vector2(CONTENT_PADDING, 15),
+                WidthSizingMode     = SizingMode.Fill,
+                HeightSizingMode    = SizingMode.AutoSize,
+                Parent              = buildPanel
+            };
 
-            _settingsPanel = buildPanel.Children.OfType<FlowPanel>().FirstOrDefault();
-
-            if (_settingsPanel == null) return;
+            new Label
+            {
+                Text           = CornerIconManagerStrings.SettingsHint,
+                Width          = Math.Max(1, buildPanel.Width - (CONTENT_PADDING * 2) - 2),
+                TextColor      = Color.LightGray,
+                WrapText       = true,
+                AutoSizeWidth  = false,
+                AutoSizeHeight = true,
+                Parent         = _root
+            };
 
             _openCornerIconsTabButton = new StandardButton
             {
                 Text             = CornerIconManagerStrings.OpenCornerIconsTabButton,
                 Width            = OPEN_BUTTON_WIDTH,
                 BasicTooltipText = CornerIconManagerStrings.OpenCornerIconsTabButtonTooltip,
-                Parent           = _settingsPanel
+                Parent           = _root
             };
 
             _openCornerIconsTabButton.Click += OnOpenCornerIconsTabButtonClick;
@@ -54,8 +74,8 @@ namespace entrhopi.CornerIconManager
                 _openCornerIconsTabButton = null;
             }
 
-            _settingsPanel?.Dispose();
-            _settingsPanel = null;
+            _root?.Dispose();
+            _root = null;
 
             base.Unload();
         }

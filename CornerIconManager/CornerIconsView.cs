@@ -3,6 +3,7 @@ using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
 using Blish_HUD.Input;
+using Blish_HUD.Settings;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGame.Extended.TextureAtlases;
@@ -21,11 +22,15 @@ namespace entrhopi.CornerIconManager
     {
         private const int MENU_ITEM_HEIGHT              = 40;
         private const int ROW_PADDING                   = 12;
+        private const int KEYBINDING_HEIGHT             = 24;
         private const int COLUMN_GAP                    = 12;
         private const int LEFT_COLUMN_PERCENT           = 52;
-        private const int RESET_BUTTON_AREA             = 42;
         private const int RESET_BUTTON_WIDTH            = 240;
         private const int RESET_POSITION_BUTTON_WIDTH   = 200;
+        private const int RESET_BUTTON_HEIGHT           = 30;
+        private const int BOTTOM_PADDING                = 6;
+        private const int BOTTOM_CONTROL_GAP            = 4;
+        private const int BOTTOM_AREA_HEIGHT            = BOTTOM_PADDING + KEYBINDING_HEIGHT + BOTTOM_CONTROL_GAP + RESET_BUTTON_HEIGHT + BOTTOM_PADDING;
 
         private const int POSITION_ROOT_PADDING         = 10;
         private const int POSITION_ROW_HEIGHT           = 32;
@@ -38,10 +43,12 @@ namespace entrhopi.CornerIconManager
 
         private readonly CornerIconController _controller;
         private readonly CornerIconPositioner _positioner;
+        private readonly SettingEntry<KeyBinding> _toggleCornerIconDeclutter;
         private readonly List<CornerIconMenuItem> _cornerIconMenuItems = new List<CornerIconMenuItem>();
         private readonly object _refreshLock = new object();
 
         private Panel _cornerIconsPanel;
+        private KeybindingAssigner _keybindingAssigner;
         private Label _hintLabel;
         private Menu _cornerIconsList;
         private StandardButton _resetButton;
@@ -58,17 +65,18 @@ namespace entrhopi.CornerIconManager
         private bool _syncing;
         private bool _unloaded;
 
-        public CornerIconsView(CornerIconController controller, CornerIconPositioner positioner)
+        public CornerIconsView(CornerIconController controller, CornerIconPositioner positioner, SettingEntry<KeyBinding> toggleCornerIconDeclutter)
         {
             _controller = controller ?? throw new ArgumentNullException(nameof(controller));
             _positioner = positioner ?? throw new ArgumentNullException(nameof(positioner));
+            _toggleCornerIconDeclutter = toggleCornerIconDeclutter ?? throw new ArgumentNullException(nameof(toggleCornerIconDeclutter));
         }
 
         protected override void Build(Container buildPanel)
         {
             _unloaded = false;
 
-            int contentHeight = buildPanel.Height - RESET_BUTTON_AREA;
+            int contentHeight = buildPanel.Height - BOTTOM_AREA_HEIGHT;
             int availableWidth = buildPanel.Width;
             int leftWidth = Math.Max(0, (int)Math.Round((availableWidth - COLUMN_GAP) * (LEFT_COLUMN_PERCENT / 100.0)));
             int rightWidth = Math.Max(0, availableWidth - COLUMN_GAP - leftWidth);
@@ -106,13 +114,28 @@ namespace entrhopi.CornerIconManager
                 Parent         = _cornerIconsPanel
             };
 
+            int keybindingTop = _cornerIconsPanel.Bottom + BOTTOM_PADDING;
+            int resetTop = keybindingTop + KEYBINDING_HEIGHT + BOTTOM_CONTROL_GAP;
+
+            _keybindingAssigner = new KeybindingAssigner(_toggleCornerIconDeclutter.Value)
+            {
+                KeyBindingName   = CornerIconManagerStrings.ToggleDeclutterDisplayName,
+                BasicTooltipText = CornerIconManagerStrings.ToggleDeclutterDescription,
+                NameWidth        = Math.Min(300, Math.Max(140, contentWidth - 180)),
+                Location         = new Point(Math.Max(0, (leftWidth - contentWidth) / 2), keybindingTop),
+                Size             = new Point(contentWidth, KEYBINDING_HEIGHT),
+                Parent           = buildPanel
+            };
+
+            _keybindingAssigner.BindingChanged += OnKeybindingChanged;
+
             _resetButton = new StandardButton
             {
                 Text             = CornerIconManagerStrings.ResetButton,
                 Width            = RESET_BUTTON_WIDTH,
-                Height           = 30,
+                Height           = RESET_BUTTON_HEIGHT,
                 Left             = Math.Max(0, (leftWidth - RESET_BUTTON_WIDTH) / 2),
-                Top              = _cornerIconsPanel.Bottom + 6,
+                Top              = resetTop,
                 BasicTooltipText = CornerIconManagerStrings.ResetButtonTooltip,
                 Parent           = buildPanel
             };
@@ -159,9 +182,9 @@ namespace entrhopi.CornerIconManager
             {
                 Text             = CornerIconManagerStrings.ResetPositionButton,
                 Width            = RESET_POSITION_BUTTON_WIDTH,
-                Height           = 30,
+                Height           = RESET_BUTTON_HEIGHT,
                 Left             = rightLeft + Math.Max(0, (rightWidth - RESET_POSITION_BUTTON_WIDTH) / 2),
-                Top              = _positioningPanel.Bottom + 6,
+                Top              = resetTop,
                 BasicTooltipText = CornerIconManagerStrings.ResetPositionButtonTooltip,
                 Parent           = buildPanel
             };
@@ -184,6 +207,11 @@ namespace entrhopi.CornerIconManager
         {
             _positioner.ResetToBlishDefaults();
             SyncPositioning();
+        }
+
+        private void OnKeybindingChanged(object sender, EventArgs e)
+        {
+            GameService.Settings.Save();
         }
 
         private void OnControllerChanged(object sender, EventArgs e)
@@ -253,6 +281,10 @@ namespace entrhopi.CornerIconManager
             _resetButton.BasicTooltipText = CornerIconManagerStrings.ResetButtonTooltip;
 
             int contentWidth = _cornerIconsPanel.ContentRegion.Width - (ROW_PADDING * 2);
+            _keybindingAssigner.KeyBindingName = CornerIconManagerStrings.ToggleDeclutterDisplayName;
+            _keybindingAssigner.BasicTooltipText = CornerIconManagerStrings.ToggleDeclutterDescription;
+            _keybindingAssigner.Width = contentWidth;
+            _keybindingAssigner.Left = Math.Max(0, (_cornerIconsPanel.Width - contentWidth) / 2);
             _hintLabel.Width = contentWidth;
             _hintLabel.Text = CornerIconManagerStrings.Hint;
             _cornerIconsList.Width = contentWidth;
@@ -465,6 +497,13 @@ namespace entrhopi.CornerIconManager
                 _resetPositionButton.Click -= OnResetPositionButtonClick;
                 _resetPositionButton.Dispose();
                 _resetPositionButton = null;
+            }
+
+            if (_keybindingAssigner != null)
+            {
+                _keybindingAssigner.BindingChanged -= OnKeybindingChanged;
+                _keybindingAssigner.Dispose();
+                _keybindingAssigner = null;
             }
 
             foreach (CornerIconMenuItem menuItem in _cornerIconMenuItems)

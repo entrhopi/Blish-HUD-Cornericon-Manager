@@ -60,4 +60,7 @@
   <data name="OpenCornerIconsTabButtonTooltip" xml:space="preserve">
     <value>Abre la pestaña «Iconos de esquina» en la ventana de Blish HUD.</value>
   </data>
+  <data name="SettingsHint" xml:space="preserve">
+    <value>La ordenación, ocultación, posición de los iconos de esquina y la tecla de ocultación están en la pestaña «Iconos de esquina».</value>
+  </data>
 </root>

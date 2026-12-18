@@ -49,5 +49,6 @@ namespace entrhopi.CornerIconManager
 
         public static string OpenCornerIconsTabButton => Get(nameof(OpenCornerIconsTabButton));
         public static string OpenCornerIconsTabButtonTooltip => Get(nameof(OpenCornerIconsTabButtonTooltip));
+        public static string SettingsHint => Get(nameof(SettingsHint));
     }
 }

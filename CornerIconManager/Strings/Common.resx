@@ -60,4 +60,7 @@
   <data name="OpenCornerIconsTabButtonTooltip" xml:space="preserve">
     <value>Opens the Corner Icons tab in the Blish HUD window.</value>
   </data>
+  <data name="SettingsHint" xml:space="preserve">
+    <value>Corner icon sorting, decluttering, positioning and the declutter keybind are in the Corner Icons tab.</value>
+  </data>
 </root>
