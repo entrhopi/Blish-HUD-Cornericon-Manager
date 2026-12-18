@@ -55,6 +55,23 @@ namespace entrhopi.CornerIconManager
         /// </summary>
         internal const int FOLLOW_BLISH_DEFAULT = -1;
 
+        // Native GW2 menu bar slot pitch is 30 px at Normal UI size (scaled with the UI).
+        // Blish 1.3.2 lays out its icons at 30 Blish UI px, which is only ~27 px at Normal,
+        // so the module renders 26 px icon art with a 4 px gap inside each 30 px native slot.
+        private const int ICON_ART_SIZE_PX = 26;
+        private const int ICON_SPACING_PX  = 4;
+
+        private static readonly FieldInfo StandardIconBoundsField =
+            typeof(CornerIcon).GetField("_standardIconBounds", BindingFlags.Static | BindingFlags.NonPublic);
+
+        private static readonly FieldInfo ControlSizeField =
+            typeof(Control).GetField("_size", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static readonly Rectangle OriginalStandardIconBounds =
+            StandardIconBoundsField?.GetValue(null) is Rectangle bounds
+                ? bounds
+                : new Rectangle(0, 0, ICON_SIZE, ICON_SIZE);
+
         /// <summary>
         /// Distance in game-window pixels the corner icon bar moves per step from the
         /// directional control pad at the current UI size (30 px at Normal UI size).
@@ -68,8 +85,10 @@ namespace entrhopi.CornerIconManager
         private readonly object                        _sync = new object();
         private readonly Dictionary<CornerIcon, Point> _desiredLocations = new Dictionary<CornerIcon, Point>();
         private readonly HashSet<CornerIcon>           _trackedLocationIcons = new HashSet<CornerIcon>();
+        private readonly HashSet<CornerIcon>           _resizedIcons = new HashSet<CornerIcon>();
 
         private IReadOnlyList<CornerIcon> _icons = Array.Empty<CornerIcon>();
+        private Rectangle               _appliedIconBounds = OriginalStandardIconBounds;
         private bool                     _started;
         private Point                    _lastResolution;
         private float                    _lastScale;
@@ -138,6 +157,8 @@ namespace entrhopi.CornerIconManager
                 _icons = Array.Empty<CornerIcon>();
             }
 
+            RestoreIconVisualDefaults();
+
             // Blish only re-runs its own icon layout when something changes, so nudge it
             // to put every icon back where it belongs.
             CornerIcon.LeftOffset += 1;
@@ -161,8 +182,14 @@ namespace entrhopi.CornerIconManager
             // Measure once per update so the slider sync and layout share the results.
             Point resolution = Resolution;
             float scale = Scale;
-            int barWidth = _icons.Count == 0 ? 0 : (int)Math.Ceiling(_icons.Sum(icon => icon.Width) * scale);
-            int barHeight = _icons.Count == 0 ? 0 : (int)Math.Ceiling(_icons.Max(icon => icon.Height) * scale);
+            float gridScale = GetGridScale(scale);
+            int iconCount = _icons.Count;
+            bool hasLoadingIcon = iconCount > 0 && _icons.Any(icon => !string.IsNullOrEmpty(icon.LoadingMessage));
+            double pitch = ICON_ART_SIZE_PX + ICON_SPACING_PX;
+            double barWidthNorm = iconCount == 0 ? 0 : iconCount * pitch - ICON_SPACING_PX / 2.0;
+            double barHeightNorm = hasLoadingIcon ? ICON_ART_SIZE_PX * 2 : (ICON_SIZE + ICON_ART_SIZE_PX) / 2.0;
+            int barWidth = (int)Math.Ceiling(barWidthNorm * gridScale);
+            int barHeight = (int)Math.Ceiling(barHeightNorm * gridScale);
             int maxX = Math.Max(0, resolution.X - barWidth);
             int maxY = Math.Max(0, resolution.Y - barHeight);
 
@@ -207,21 +234,17 @@ namespace entrhopi.CornerIconManager
 
         /// <summary>
         /// Moves the bar along the pressed axis to the next grid line in that direction.
-        /// A grid tile is one corner icon (<see cref="ICON_SIZE"/>), scaled relative to
-        /// Blish HUD's Normal UI size so it is 30 px at Normal and scales with the UI size.
-        /// Horizontally the grid is anchored to Blish HUD's own bar placement (including
-        /// <see cref="CornerIcon.LeftOffset"/>) and vertically to the top of the window.
-        /// The other axis is left unchanged.
+        /// A grid tile is one native corner icon slot (30 px at Normal UI size, scaling
+        /// with the UI), and both axes are aligned to the origin-based grid. The other
+        /// axis is left unchanged.
         /// </summary>
         public void MoveByGrid(int stepX, int stepY)
         {
-            float scale = NormalizeScale(Scale);
-            float gridScale = GetGridScale(scale);
+            float gridScale = GetGridScale(Scale);
 
             if (stepX != 0)
             {
-                int anchorX = GetBlishDefaultBarX(scale);
-                SetX(SnapToNextGridLine(X, stepX, anchorX, ICON_SIZE, gridScale));
+                SetX(SnapToNextGridLine(X, stepX, 0, ICON_SIZE, gridScale));
             }
             else if (stepY != 0)
             {
@@ -278,7 +301,14 @@ namespace entrhopi.CornerIconManager
 
         private static int GetBlishDefaultBarX(float scale)
         {
-            return (int)Math.Round((BLISH_DEFAULT_BAR_X + CornerIcon.LeftOffset) * NormalizeScale(scale));
+            // Blish's offset approximation (300 UI px + LeftOffset) is close to a whole
+            // number of native slots; round it to the native slot boundary on the origin
+            // grid so the 2 px approximation offset is removed.
+            double nativePitchUi = ICON_SIZE / (double)NORMAL_UI_SCALE;
+            double approximateSlots = (BLISH_DEFAULT_BAR_X + CornerIcon.LeftOffset) / nativePitchUi;
+            long slots = (long)Math.Round(approximateSlots, MidpointRounding.AwayFromZero);
+
+            return (int)Math.Round(slots * ICON_SIZE * (double)GetGridScale(scale));
         }
 
         // ---------------------------------------------------------------- positioning
@@ -291,17 +321,101 @@ namespace entrhopi.CornerIconManager
         {
             scale = NormalizeScale(scale);
 
-            int cursor = (int)Math.Round(x / scale);
-            int top    = (int)Math.Round(y / scale);
+            float gridScale = GetGridScale(scale);
+            int iconSizeUi = Math.Max(1, (int)Math.Round(ICON_ART_SIZE_PX / (double)NORMAL_UI_SCALE));
+            double pitchPx = (ICON_ART_SIZE_PX + ICON_SPACING_PX) * (double)gridScale;
+            double cellHeightPx = ICON_SIZE * (double)gridScale;
+            double iconPx = iconSizeUi * (double)scale;
+            double padXPx = Math.Max(0.0, (pitchPx - iconPx) / 2.0);
+            double padYPx = Math.Max(0.0, (cellHeightPx - iconPx) / 2.0);
+
+            ApplyIconVisualSize(iconSizeUi);
 
             lock (_sync)
             {
-                foreach (CornerIcon icon in _icons)
+                for (int i = 0; i < _icons.Count; i++)
                 {
-                    var desired = new Point(cursor, top);
+                    CornerIcon icon = _icons[i];
+                    ApplyIconSize(icon, iconSizeUi);
+
+                    int uiX = (int)Math.Round((x + i * pitchPx + padXPx) / scale);
+                    int uiY = (int)Math.Round((y + padYPx) / scale);
+                    var desired = new Point(uiX, uiY);
                     _desiredLocations[icon] = desired;
                     icon.Location = desired; // no-op if unchanged
-                    cursor += icon.Width;
+                }
+            }
+        }
+
+        private void ApplyIconVisualSize(int iconSizeUi)
+        {
+            var bounds = new Rectangle(0, 0, iconSizeUi, iconSizeUi);
+
+            if (_appliedIconBounds == bounds) return;
+
+            try
+            {
+                StandardIconBoundsField?.SetValue(null, bounds);
+                _appliedIconBounds = bounds;
+            }
+            catch
+            {
+                // Keep Blish's original drawing bounds if the field cannot be changed.
+            }
+        }
+
+        private void ApplyIconSize(CornerIcon icon, int iconSizeUi)
+        {
+            if (icon == null || ControlSizeField == null) return;
+
+            int height = !string.IsNullOrEmpty(icon.LoadingMessage) ? iconSizeUi * 2 : iconSizeUi;
+            var desired = new Point(iconSizeUi, height);
+
+            if (icon.Size == desired) return;
+
+            try
+            {
+                ControlSizeField.SetValue(icon, desired);
+                _resizedIcons.Add(icon);
+            }
+            catch
+            {
+                // Ignore icons whose size cannot be changed.
+            }
+        }
+
+        private void RestoreIconVisualDefaults()
+        {
+            try
+            {
+                if (_appliedIconBounds != OriginalStandardIconBounds)
+                {
+                    StandardIconBoundsField?.SetValue(null, OriginalStandardIconBounds);
+                }
+            }
+            catch
+            {
+                // Keep whatever drawing bounds Blish is currently using.
+            }
+
+            _appliedIconBounds = OriginalStandardIconBounds;
+
+            List<CornerIcon> resized;
+            lock (_sync)
+            {
+                resized = _resizedIcons.ToList();
+                _resizedIcons.Clear();
+            }
+
+            foreach (CornerIcon icon in resized)
+            {
+                try
+                {
+                    icon.Invalidate();
+                }
+                catch
+                {
+                    // Icons may already have been disposed.
                 }
             }
         }
@@ -355,7 +469,7 @@ namespace entrhopi.CornerIconManager
         {
             if (_x.Value >= 0) return _x.Value;
 
-            // Follow Blish HUD's own placement (including its dynamic LeftOffset adjustments).
+            // Follow Blish HUD's own placement, rounded to the native slot boundary on the origin grid.
             return GetBlishDefaultBarX(scale);
         }
 
