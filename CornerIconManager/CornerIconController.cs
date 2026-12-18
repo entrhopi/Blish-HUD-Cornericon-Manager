@@ -292,6 +292,24 @@ namespace entrhopi.CornerIconManager
             }
         }
 
+        /// <summary>
+        /// Returns the corner icons that currently occupy a slot in the bar, in display order.
+        /// Decluttered icons that are currently hidden are excluded.
+        /// </summary>
+        public IReadOnlyList<CornerIcon> GetDisplayedIcons()
+        {
+            lock (_sync)
+            {
+                return _tracked.Values
+                               .Where(tracked => !(tracked.Decluttered && _declutterEnabled))
+                               .OrderByDescending(tracked => tracked.Exempt)
+                               .ThenByDescending(GetListSortPriority)
+                               .ThenBy(tracked => tracked.Sequence)
+                               .Select(tracked => tracked.Icon)
+                               .ToList();
+            }
+        }
+
         public void SetDecluttered(CornerIcon cornerIcon, bool decluttered)
         {
             TrackedCornerIcon tracked;
