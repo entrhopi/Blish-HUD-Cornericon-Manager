@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Reflection;
 
 namespace entrhopi.CornerIconManager
 {
@@ -15,8 +16,35 @@ namespace entrhopi.CornerIconManager
     /// </summary>
     internal sealed class CornerIconPositioner
     {
-        // Blish's own default placement of the bar (see CornerIcon: ICON_SIZE * ICON_POSITION = 30 * 10).
-        private const int BLISH_DEFAULT_BAR_X = 300;
+        // Blish's own default placement of the bar is ICON_SIZE * ICON_POSITION.
+        private const int FALLBACK_BLISH_DEFAULT_BAR_X = 300;
+
+        private static readonly int BLISH_DEFAULT_BAR_X = ResolveBlishDefaultBarX();
+
+        private static int ResolveBlishDefaultBarX()
+        {
+            try
+            {
+                const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+
+                FieldInfo iconSizeField     = typeof(CornerIcon).GetField("ICON_SIZE", flags);
+                FieldInfo iconPositionField = typeof(CornerIcon).GetField("ICON_POSITION", flags);
+
+                if (iconSizeField?.GetValue(null) is int iconSize
+                 && iconPositionField?.GetValue(null) is int iconPosition
+                 && iconSize > 0
+                 && iconPosition > 0)
+                {
+                    return iconSize * iconPosition;
+                }
+            }
+            catch
+            {
+                // Use the fallback when the core constants cannot be read.
+            }
+
+            return FALLBACK_BLISH_DEFAULT_BAR_X;
+        }
 
         /// <summary>
         /// Setting value that makes an axis follow Blish HUD's own placement instead of a
