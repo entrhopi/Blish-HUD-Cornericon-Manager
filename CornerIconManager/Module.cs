@@ -1,6 +1,7 @@
 using Blish_HUD;
 using Blish_HUD.Content;
 using Blish_HUD.Controls;
+using Blish_HUD.Graphics.UI;
 using Blish_HUD.Input;
 using Blish_HUD.Modules;
 using Blish_HUD.Modules.Managers;
@@ -112,6 +113,32 @@ namespace entrhopi.CornerIconManager
         {
             _controller?.Update();
             _positioner?.Update();
+        }
+
+        public override IView GetSettingsView()
+        {
+            return new CornerIconManagerSettingsView(this);
+        }
+
+        internal void OpenCornerIconsTab()
+        {
+            GameService.Overlay.QueueMainThreadUpdate(_ => {
+                var window = Overlay?.BlishHudWindow;
+
+                if (window == null || _cornerIconsTab == null) return;
+
+                window.Show();
+
+                if (GetNonPublicMemberValue(window, "_tabs") is IList tabs)
+                {
+                    int index = tabs.IndexOf(_cornerIconsTab);
+
+                    if (index >= 0)
+                    {
+                        window.SelectedTabIndex = index;
+                    }
+                }
+            });
         }
 
         /// <inheritdoc />

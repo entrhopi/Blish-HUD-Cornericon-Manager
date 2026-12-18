@@ -67,6 +67,7 @@
   <ItemGroup>
     <Compile Include="CornerIconController.cs" />
     <Compile Include="CornerIconPositioner.cs" />
+    <Compile Include="CornerIconManagerSettingsView.cs" />
     <Compile Include="CornerIconManagerStrings.cs" />
     <Compile Include="CornerIconsView.cs" />
     <Compile Include="Module.cs" />

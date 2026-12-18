@@ -54,4 +54,10 @@
   <data name="ResetPositionButtonTooltip" xml:space="preserve">
     <value>Restores the corner icon bar to Blish HUD's default position.</value>
   </data>
+  <data name="OpenCornerIconsTabButton" xml:space="preserve">
+    <value>Open Corner Icons Tab</value>
+  </data>
+  <data name="OpenCornerIconsTabButtonTooltip" xml:space="preserve">
+    <value>Opens the Corner Icons tab in the Blish HUD window.</value>
+  </data>
 </root>

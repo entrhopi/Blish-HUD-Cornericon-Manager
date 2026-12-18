@@ -54,4 +54,10 @@
   <data name="ResetPositionButtonTooltip" xml:space="preserve">
     <value>Restaure la position par défaut de la barre d'icônes de coin de Blish HUD.</value>
   </data>
+  <data name="OpenCornerIconsTabButton" xml:space="preserve">
+    <value>Ouvrir l'onglet Icônes de coin</value>
+  </data>
+  <data name="OpenCornerIconsTabButtonTooltip" xml:space="preserve">
+    <value>Ouvre l'onglet « Icônes de coin » dans la fenêtre de Blish HUD.</value>
+  </data>
 </root>

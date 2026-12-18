@@ -46,5 +46,8 @@ namespace entrhopi.CornerIconManager
         public static string PositionInfoRange => Get(nameof(PositionInfoRange));
         public static string ResetPositionButton => Get(nameof(ResetPositionButton));
         public static string ResetPositionButtonTooltip => Get(nameof(ResetPositionButtonTooltip));
+
+        public static string OpenCornerIconsTabButton => Get(nameof(OpenCornerIconsTabButton));
+        public static string OpenCornerIconsTabButtonTooltip => Get(nameof(OpenCornerIconsTabButtonTooltip));
     }
 }

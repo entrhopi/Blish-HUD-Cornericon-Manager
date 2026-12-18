@@ -54,4 +54,10 @@
   <data name="ResetPositionButtonTooltip" xml:space="preserve">
     <value>Restaura la posición predeterminada de la barra de iconos de esquina de Blish HUD.</value>
   </data>
+  <data name="OpenCornerIconsTabButton" xml:space="preserve">
+    <value>Abrir pestaña de iconos de esquina</value>
+  </data>
+  <data name="OpenCornerIconsTabButtonTooltip" xml:space="preserve">
+    <value>Abre la pestaña «Iconos de esquina» en la ventana de Blish HUD.</value>
+  </data>
 </root>

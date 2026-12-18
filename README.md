@@ -10,6 +10,7 @@ A Blish HUD module that adds corner icon sorting and decluttering, replicating [
 - **Declutter (hide) icons** by checking them. Decluttered icons stay loaded (their modules keep working), but they are hidden from the corner icon bar and no longer take up a slot in it. Uncheck the icon to show it again.
 - **Position the bar** anywhere on the game window with X/Y sliders and typed pixel values, within the limits shown for the current game resolution, UI scale and active icons. The position is saved, and **Reset Position** returns the bar to Blish HUD's default placement.
 - **Toggle keybind** (`Toggle Corner Icon Declutter` in the module settings, unbound by default) temporarily shows or hides all icons flagged as decluttered.
+- **Open Corner Icons Tab** button in the module settings that opens the Corner Icons tab in the Blish HUD window.
 - **Exempt icon**: the Blish HUD icon is always first in the bar and can not be moved or decluttered.
 - **Reset button** restores the default icon order (each icon's own priority) and clears all declutter flags.
 - Localized for English, German, French, and Spanish, following Blish HUD's configured language.
