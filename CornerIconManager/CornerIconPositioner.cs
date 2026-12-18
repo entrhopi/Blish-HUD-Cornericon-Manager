@@ -38,14 +38,18 @@ namespace entrhopi.CornerIconManager
         private readonly Dictionary<CornerIcon, Point> _desiredLocations = new Dictionary<CornerIcon, Point>();
         private readonly HashSet<CornerIcon>           _trackedLocationIcons = new HashSet<CornerIcon>();
 
-        private List<CornerIcon> _icons = new List<CornerIcon>();
-        private bool             _started;
-        private Point            _lastResolution;
-        private float            _lastScale;
-        private int              _lastBarWidth;
-        private int              _lastBarHeight;
-        private int              _lastX;
-        private int              _lastY;
+        private IReadOnlyList<CornerIcon> _icons = Array.Empty<CornerIcon>();
+        private bool                     _started;
+        private Point                    _lastResolution;
+        private float                    _lastScale;
+        private int                      _lastBarWidth;
+        private int                      _lastBarHeight;
+        private int                      _lastX;
+        private int                      _lastY;
+        private int                      _barWidthPx;
+        private int                      _barHeightPx;
+        private int                      _maxX;
+        private int                      _maxY;
 
         public event EventHandler LayoutChanged;
 
@@ -61,12 +65,12 @@ namespace entrhopi.CornerIconManager
         public Point Resolution => GameService.Graphics.Resolution;
         public float Scale => GameService.Graphics.UIScaleMultiplier;
         public int ActiveIconCount => _icons.Count;
-        public int BarWidthPx  => (int)Math.Ceiling(_icons.Sum(icon => icon.Width) * Scale);
-        public int BarHeightPx => _icons.Count == 0 ? 0 : (int)Math.Ceiling(_icons.Max(icon => icon.Height) * Scale);
-        public int MaxX => Math.Max(0, Resolution.X - BarWidthPx);
-        public int MaxY => Math.Max(0, Resolution.Y - BarHeightPx);
-        public int X => MathHelper.Clamp(GetRequestedX(), 0, MaxX);
-        public int Y => MathHelper.Clamp(GetRequestedY(), 0, MaxY);
+        public int BarWidthPx  => _barWidthPx;
+        public int BarHeightPx => _barHeightPx;
+        public int MaxX => _maxX;
+        public int MaxY => _maxY;
+        public int X => MathHelper.Clamp(GetRequestedX(Scale), 0, _maxX);
+        public int Y => MathHelper.Clamp(GetRequestedY(), 0, _maxY);
 
         // ---------------------------------------------------------------- lifecycle
 
@@ -74,6 +78,10 @@ namespace entrhopi.CornerIconManager
         {
             if (_started) return;
             _started = true;
+
+            Point resolution = Resolution;
+            _maxX = resolution.X;
+            _maxY = resolution.Y;
 
             _x.SettingChanged += OnPositionSettingChanged;
             _y.SettingChanged += OnPositionSettingChanged;
@@ -96,7 +104,7 @@ namespace entrhopi.CornerIconManager
 
                 _trackedLocationIcons.Clear();
                 _desiredLocations.Clear();
-                _icons = new List<CornerIcon>();
+                _icons = Array.Empty<CornerIcon>();
             }
 
             // Blish only re-runs its own icon layout when something changes, so nudge it
@@ -111,7 +119,7 @@ namespace entrhopi.CornerIconManager
         {
             if (!_started) return;
 
-            List<CornerIcon> displayed = _controller.GetDisplayedIcons().ToList();
+            IReadOnlyList<CornerIcon> displayed = _controller.GetDisplayedIcons();
 
             if (!SameIcons(displayed, _icons))
             {
@@ -119,9 +127,18 @@ namespace entrhopi.CornerIconManager
                 SyncLocationTracking();
             }
 
-            // Resolution / UI scale changes move the slider limits.
+            // Measure once per update so the slider sync and layout share the results.
             Point resolution = Resolution;
             float scale = Scale;
+            int barWidth = _icons.Count == 0 ? 0 : (int)Math.Ceiling(_icons.Sum(icon => icon.Width) * scale);
+            int barHeight = _icons.Count == 0 ? 0 : (int)Math.Ceiling(_icons.Max(icon => icon.Height) * scale);
+            int maxX = Math.Max(0, resolution.X - barWidth);
+            int maxY = Math.Max(0, resolution.Y - barHeight);
+
+            _barWidthPx = barWidth;
+            _barHeightPx = barHeight;
+            _maxX = maxX;
+            _maxY = maxY;
 
             if (resolution != _lastResolution || Math.Abs(scale - _lastScale) > 0.0001f)
             {
@@ -130,10 +147,8 @@ namespace entrhopi.CornerIconManager
                 NotifyLayoutChanged();
             }
 
-            int barWidth = BarWidthPx;
-            int barHeight = BarHeightPx;
-            int x = X;
-            int y = Y;
+            int x = MathHelper.Clamp(GetRequestedX(scale), 0, maxX);
+            int y = MathHelper.Clamp(GetRequestedY(), 0, maxY);
 
             if (barWidth != _lastBarWidth || barHeight != _lastBarHeight || x != _lastX || y != _lastY)
             {
@@ -144,7 +159,7 @@ namespace entrhopi.CornerIconManager
                 NotifyLayoutChanged();
             }
 
-            ApplyLayout();
+            ApplyLayout(x, y, scale);
         }
 
         // ---------------------------------------------------------------- changes from the settings view
@@ -198,11 +213,12 @@ namespace entrhopi.CornerIconManager
         // or changes priority. Blish HUD (and modules such as Nexus Shim that keep setting
         // LeftOffset) can also re-run its own layout after this module's Update, so each icon's
         // Location changes are mirrored back to the desired position immediately.
-        private void ApplyLayout()
+        private void ApplyLayout(int x, int y, float scale)
         {
-            float scale = Scale <= 0f ? 1f : Scale;
-            int cursor = (int)Math.Round(X / scale);
-            int top    = (int)Math.Round(Y / scale);
+            if (scale <= 0f) scale = 1f;
+
+            int cursor = (int)Math.Round(x / scale);
+            int top    = (int)Math.Round(y / scale);
 
             lock (_sync)
             {
@@ -261,12 +277,12 @@ namespace entrhopi.CornerIconManager
             }
         }
 
-        private int GetRequestedX()
+        private int GetRequestedX(float scale)
         {
             if (_x.Value >= 0) return _x.Value;
 
             // Follow Blish HUD's own placement (including its dynamic LeftOffset adjustments).
-            return (int)Math.Round((BLISH_DEFAULT_BAR_X + CornerIcon.LeftOffset) * (Scale <= 0f ? 1f : Scale));
+            return (int)Math.Round((BLISH_DEFAULT_BAR_X + CornerIcon.LeftOffset) * (scale <= 0f ? 1f : scale));
         }
 
         private int GetRequestedY()
@@ -284,7 +300,7 @@ namespace entrhopi.CornerIconManager
             this.LayoutChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        private static bool SameIcons(IList<CornerIcon> first, IList<CornerIcon> second)
+        private static bool SameIcons(IReadOnlyList<CornerIcon> first, IReadOnlyList<CornerIcon> second)
         {
             if (ReferenceEquals(first, second)) return true;
             if (first == null || second == null || first.Count != second.Count) return false;

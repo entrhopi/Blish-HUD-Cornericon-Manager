@@ -509,9 +509,12 @@ namespace entrhopi.CornerIconManager
 
         private static void SyncAxis(AxisRow row)
         {
-            row.Bar.MaxValue = Math.Max(1, row.Max());
-            row.Bar.Value    = row.Get();
-            row.Box.Text     = row.Get().ToString();
+            int max   = row.Max();
+            int value = row.Get();
+
+            row.Bar.MaxValue = Math.Max(1, max);
+            row.Bar.Value    = value;
+            row.Box.Text     = value.ToString();
         }
 
         private string BuildPositionInfoText()
