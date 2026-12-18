@@ -56,10 +56,10 @@ namespace entrhopi.CornerIconManager
         internal const int FOLLOW_BLISH_DEFAULT = -1;
 
         // Native GW2 menu bar slot pitch is 30 px at Normal UI size (scaled with the UI).
-        // Blish 1.3.2 lays out its icons at 30 Blish UI px, which is only ~27 px at Normal,
-        // so the module renders 26 px icon art with a 4 px gap inside each 30 px native slot.
-        private const int ICON_ART_SIZE_PX = 26;
-        private const int ICON_SPACING_PX  = 4;
+        // 27 px at Normal UI size rounds to 30 Blish UI px rendered art; with a 3 px gap
+        // this keeps the native 30 px slot pitch.
+        private const int ICON_ART_SIZE_PX = 27;
+        private const int ICON_SPACING_PX  = 3;
 
         private static readonly FieldInfo StandardIconBoundsField =
             typeof(CornerIcon).GetField("_standardIconBounds", BindingFlags.Static | BindingFlags.NonPublic);
@@ -81,6 +81,7 @@ namespace entrhopi.CornerIconManager
         private readonly CornerIconController _controller;
         private readonly SettingEntry<int>    _x; // pixels from the left edge of the game window
         private readonly SettingEntry<int>    _y; // pixels from the top edge of the game window
+        private readonly SettingEntry<bool>   _nativeLayout;
 
         private readonly object                        _sync = new object();
         private readonly Dictionary<CornerIcon, Point> _desiredLocations = new Dictionary<CornerIcon, Point>();
@@ -103,11 +104,16 @@ namespace entrhopi.CornerIconManager
 
         public event EventHandler LayoutChanged;
 
-        public CornerIconPositioner(CornerIconController controller, SettingEntry<int> x, SettingEntry<int> y)
+        public CornerIconPositioner(
+            CornerIconController controller,
+            SettingEntry<int> x,
+            SettingEntry<int> y,
+            SettingEntry<bool> nativeLayout)
         {
             _controller = controller ?? throw new ArgumentNullException(nameof(controller));
             _x = x ?? throw new ArgumentNullException(nameof(x));
             _y = y ?? throw new ArgumentNullException(nameof(y));
+            _nativeLayout = nativeLayout ?? throw new ArgumentNullException(nameof(nativeLayout));
         }
 
         // ---------------------------------------------------------------- measurements
@@ -121,6 +127,8 @@ namespace entrhopi.CornerIconManager
         public int MaxY => _maxY;
         public int X => MathHelper.Clamp(GetRequestedX(Scale), 0, _maxX);
         public int Y => MathHelper.Clamp(GetRequestedY(), 0, _maxY);
+        public bool NativeLayoutEnabled => _nativeLayout.Value;
+        public void SetNativeLayout(bool enabled) => _nativeLayout.Value = enabled;
 
         // ---------------------------------------------------------------- lifecycle
 
@@ -135,6 +143,7 @@ namespace entrhopi.CornerIconManager
 
             _x.SettingChanged += OnPositionSettingChanged;
             _y.SettingChanged += OnPositionSettingChanged;
+            _nativeLayout.SettingChanged += OnNativeLayoutSettingChanged;
         }
 
         public void Shutdown()
@@ -144,6 +153,7 @@ namespace entrhopi.CornerIconManager
 
             _x.SettingChanged -= OnPositionSettingChanged;
             _y.SettingChanged -= OnPositionSettingChanged;
+            _nativeLayout.SettingChanged -= OnNativeLayoutSettingChanged;
 
             lock (_sync)
             {
@@ -182,14 +192,26 @@ namespace entrhopi.CornerIconManager
             // Measure once per update so the slider sync and layout share the results.
             Point resolution = Resolution;
             float scale = Scale;
-            float gridScale = GetGridScale(scale);
             int iconCount = _icons.Count;
-            bool hasLoadingIcon = iconCount > 0 && _icons.Any(icon => !string.IsNullOrEmpty(icon.LoadingMessage));
-            double pitch = ICON_ART_SIZE_PX + ICON_SPACING_PX;
-            double barWidthNorm = iconCount == 0 ? 0 : iconCount * pitch - ICON_SPACING_PX / 2.0;
-            double barHeightNorm = hasLoadingIcon ? ICON_ART_SIZE_PX * 2 : (ICON_SIZE + ICON_ART_SIZE_PX) / 2.0;
-            int barWidth = (int)Math.Ceiling(barWidthNorm * gridScale);
-            int barHeight = (int)Math.Ceiling(barHeightNorm * gridScale);
+            int barWidth;
+            int barHeight;
+
+            if (NativeLayoutEnabled)
+            {
+                float gridScale = GetGridScale(scale);
+                bool hasLoadingIcon = iconCount > 0 && _icons.Any(icon => !string.IsNullOrEmpty(icon.LoadingMessage));
+                double pitch = ICON_ART_SIZE_PX + ICON_SPACING_PX;
+                double barWidthNorm = iconCount == 0 ? 0 : iconCount * pitch - ICON_SPACING_PX / 2.0;
+                double barHeightNorm = hasLoadingIcon ? ICON_ART_SIZE_PX * 2 : (ICON_SIZE + ICON_ART_SIZE_PX) / 2.0;
+                barWidth = (int)Math.Ceiling(barWidthNorm * gridScale);
+                barHeight = (int)Math.Ceiling(barHeightNorm * gridScale);
+            }
+            else
+            {
+                barWidth = iconCount == 0 ? 0 : (int)Math.Ceiling(_icons.Sum(icon => icon.Width) * scale);
+                barHeight = iconCount == 0 ? 0 : (int)Math.Ceiling(_icons.Max(icon => icon.Height) * scale);
+            }
+
             int maxX = Math.Max(0, resolution.X - barWidth);
             int maxY = Math.Max(0, resolution.Y - barHeight);
 
@@ -240,11 +262,13 @@ namespace entrhopi.CornerIconManager
         /// </summary>
         public void MoveByGrid(int stepX, int stepY)
         {
-            float gridScale = GetGridScale(Scale);
+            float scale = NormalizeScale(Scale);
+            float gridScale = GetGridScale(scale);
 
             if (stepX != 0)
             {
-                SetX(SnapToNextGridLine(X, stepX, 0, ICON_SIZE, gridScale));
+                int anchorX = NativeLayoutEnabled ? 0 : GetFixedBlishDefaultBarX(scale);
+                SetX(SnapToNextGridLine(X, stepX, anchorX, ICON_SIZE, gridScale));
             }
             else if (stepY != 0)
             {
@@ -299,7 +323,12 @@ namespace entrhopi.CornerIconManager
             return scale <= 0f ? 1f : scale;
         }
 
-        private static int GetBlishDefaultBarX(float scale)
+        private static int GetFixedBlishDefaultBarX(float scale)
+        {
+            return (int)Math.Round((BLISH_DEFAULT_BAR_X + CornerIcon.LeftOffset) * NormalizeScale(scale));
+        }
+
+        private static int GetNativeDefaultBarX(float scale)
         {
             // Blish's offset approximation (300 UI px + LeftOffset) is close to a whole
             // number of native slots; round it to the native slot boundary on the origin
@@ -320,6 +349,25 @@ namespace entrhopi.CornerIconManager
         private void ApplyLayout(int x, int y, float scale)
         {
             scale = NormalizeScale(scale);
+
+            if (!NativeLayoutEnabled)
+            {
+                int fixedCursor = (int)Math.Round(x / scale);
+                int fixedTop    = (int)Math.Round(y / scale);
+
+                lock (_sync)
+                {
+                    foreach (CornerIcon icon in _icons)
+                    {
+                        var desired = new Point(fixedCursor, fixedTop);
+                        _desiredLocations[icon] = desired;
+                        icon.Location = desired; // no-op if unchanged
+                        fixedCursor += icon.Width;
+                    }
+                }
+
+                return;
+            }
 
             float gridScale = GetGridScale(scale);
             int iconSizeUi = Math.Max(1, (int)Math.Round(ICON_ART_SIZE_PX / (double)NORMAL_UI_SCALE));
@@ -469,8 +517,8 @@ namespace entrhopi.CornerIconManager
         {
             if (_x.Value >= 0) return _x.Value;
 
-            // Follow Blish HUD's own placement, rounded to the native slot boundary on the origin grid.
-            return GetBlishDefaultBarX(scale);
+            // Follow Blish HUD's own placement (native slot boundary or the original fixed offset).
+            return NativeLayoutEnabled ? GetNativeDefaultBarX(scale) : GetFixedBlishDefaultBarX(scale);
         }
 
         private int GetRequestedY()
@@ -480,6 +528,16 @@ namespace entrhopi.CornerIconManager
 
         private void OnPositionSettingChanged(object sender, ValueChangedEventArgs<int> e)
         {
+            NotifyLayoutChanged();
+        }
+
+        private void OnNativeLayoutSettingChanged(object sender, ValueChangedEventArgs<bool> e)
+        {
+            if (!_nativeLayout.Value)
+            {
+                RestoreIconVisualDefaults();
+            }
+
             NotifyLayoutChanged();
         }
 

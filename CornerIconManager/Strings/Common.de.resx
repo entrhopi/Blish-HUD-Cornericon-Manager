@@ -78,4 +78,10 @@
   <data name="NexusShimHint" xml:space="preserve">
     <value>Nexus Shim erkannt: Seine Einstellungen zur Positionierung der Corner Icons werden von diesem Modul überschrieben.</value>
   </data>
+  <data name="NativeLayoutLabel" xml:space="preserve">
+    <value>Bessere native Icon-Anpassung aktivieren</value>
+  </data>
+  <data name="NativeLayoutTooltip" xml:space="preserve">
+    <value>Verwendet Größe, Abstand und Rasterplatzierung der nativen GW2-Corner-Icons. Deaktivieren, um das feste 30-UI-px-Layout von Blish HUD zu verwenden.</value>
+  </data>
 </root>

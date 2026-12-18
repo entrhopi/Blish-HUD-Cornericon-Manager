@@ -78,4 +78,10 @@
   <data name="NexusShimHint" xml:space="preserve">
     <value>Nexus Shim detected: its corner icon positioning settings are overridden by this module.</value>
   </data>
+  <data name="NativeLayoutLabel" xml:space="preserve">
+    <value>Enable better native icon matching</value>
+  </data>
+  <data name="NativeLayoutTooltip" xml:space="preserve">
+    <value>Uses native GW2 corner icon size, spacing and grid placement. Uncheck to use Blish HUD's fixed 30 UI px icon layout instead.</value>
+  </data>
 </root>

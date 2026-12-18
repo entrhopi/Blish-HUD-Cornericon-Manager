@@ -78,4 +78,10 @@
   <data name="NexusShimHint" xml:space="preserve">
     <value>Nexus Shim detectado: este módulo sobrescribe sus ajustes de posicionamiento de los iconos de esquina.</value>
   </data>
+  <data name="NativeLayoutLabel" xml:space="preserve">
+    <value>Activar mejor coincidencia nativa</value>
+  </data>
+  <data name="NativeLayoutTooltip" xml:space="preserve">
+    <value>Usa el tamaño, el espaciado y la rejilla de los iconos nativos de GW2. Desmarca para usar el diseño fijo de 30 px de interfaz de Blish HUD.</value>
+  </data>
 </root>

@@ -23,6 +23,7 @@ namespace entrhopi.CornerIconManager
         private const string CornerIconOrderSetting         = "CornerIconOrder";
         private const string CornerIconPositionXSetting     = "CornerIconPositionX";
         private const string CornerIconPositionYSetting     = "CornerIconPositionY";
+        private const string CornerIconNativeLayoutSetting  = "CornerIconNativeLayout";
         private const string ToggleCornerIconDeclutterSetting = "ToggleCornerIconDeclutter";
         private const int    CornerIconsTabPriority         = int.MaxValue - 20;
         private const int    CornerIconsTabIconAssetId      = 102323;
@@ -38,6 +39,7 @@ namespace entrhopi.CornerIconManager
         private SettingEntry<string[]> _cornerIconOrder;
         private SettingEntry<int> _cornerIconPositionX;
         private SettingEntry<int> _cornerIconPositionY;
+        private SettingEntry<bool> _cornerIconNativeLayout;
         private SettingEntry<KeyBinding> _toggleCornerIconDeclutter;
 
         private CornerIconController _controller;
@@ -56,6 +58,7 @@ namespace entrhopi.CornerIconManager
             _cornerIconOrder        = internalSettings.DefineSetting(CornerIconOrderSetting, Array.Empty<string>());
             _cornerIconPositionX    = internalSettings.DefineSetting(CornerIconPositionXSetting, CornerIconPositioner.FOLLOW_BLISH_DEFAULT);
             _cornerIconPositionY    = internalSettings.DefineSetting(CornerIconPositionYSetting, CornerIconPositioner.FOLLOW_BLISH_DEFAULT);
+            _cornerIconNativeLayout = internalSettings.DefineSetting(CornerIconNativeLayoutSetting, true);
 
             _toggleCornerIconDeclutter = settings.DefineSetting(
                 ToggleCornerIconDeclutterSetting,
@@ -76,7 +79,11 @@ namespace entrhopi.CornerIconManager
             _controller = new CornerIconController(_declutteredCornerIcons, _cornerIconOrder);
             _controller.Start();
 
-            _positioner = new CornerIconPositioner(_controller, _cornerIconPositionX, _cornerIconPositionY);
+            _positioner = new CornerIconPositioner(
+                _controller,
+                _cornerIconPositionX,
+                _cornerIconPositionY,
+                _cornerIconNativeLayout);
             _positioner.Start();
         }
 

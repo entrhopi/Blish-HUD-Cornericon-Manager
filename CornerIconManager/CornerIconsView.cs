@@ -64,6 +64,7 @@ namespace entrhopi.CornerIconManager
         private Label _nexusShimHintLabel;
         private AxisRow _xRow;
         private AxisRow _yRow;
+        private Checkbox _nativeLayoutCheckbox;
         private Label _moveStepLabel;
         private StandardButton _resetPositionButton;
 
@@ -199,6 +200,17 @@ namespace entrhopi.CornerIconManager
             _xRow = MakeAxisRow("X", rowWidth, () => _positioner.X, () => _positioner.MaxX, _positioner.SetX);
             _yRow = MakeAxisRow("Y", rowWidth, () => _positioner.Y, () => _positioner.MaxY, _positioner.SetY);
 
+            _nativeLayoutCheckbox = new Checkbox
+            {
+                Text             = CornerIconManagerStrings.NativeLayoutLabel,
+                Checked          = _positioner.NativeLayoutEnabled,
+                Size             = new Point(rowWidth, POSITION_ROW_HEIGHT),
+                BasicTooltipText = CornerIconManagerStrings.NativeLayoutTooltip,
+                Parent           = _positioningRoot
+            };
+
+            _nativeLayoutCheckbox.CheckedChanged += OnNativeLayoutCheckedChanged;
+
             CreateMovePad(rowWidth);
 
             _resetPositionButton = new StandardButton
@@ -245,6 +257,14 @@ namespace entrhopi.CornerIconManager
         private void OnPositionerLayoutChanged(object sender, EventArgs e)
         {
             QueuePositionSync();
+        }
+
+        private void OnNativeLayoutCheckedChanged(object sender, CheckChangedEvent e)
+        {
+            if (_syncing) return;
+
+            _positioner.SetNativeLayout(e.Checked);
+            SyncPositioning();
         }
 
         private void QueueRefresh()
@@ -324,6 +344,12 @@ namespace entrhopi.CornerIconManager
                 if (_nexusShimHintLabel != null)
                 {
                     _nexusShimHintLabel.Text = CornerIconManagerStrings.NexusShimHint;
+                }
+
+                if (_nativeLayoutCheckbox != null)
+                {
+                    _nativeLayoutCheckbox.Text = CornerIconManagerStrings.NativeLayoutLabel;
+                    _nativeLayoutCheckbox.BasicTooltipText = CornerIconManagerStrings.NativeLayoutTooltip;
                 }
 
                 SyncPositioning();
@@ -495,6 +521,11 @@ namespace entrhopi.CornerIconManager
                 SyncAxis(_xRow);
                 SyncAxis(_yRow);
 
+                if (_nativeLayoutCheckbox != null && _nativeLayoutCheckbox.Checked != _positioner.NativeLayoutEnabled)
+                {
+                    _nativeLayoutCheckbox.Checked = _positioner.NativeLayoutEnabled;
+                }
+
                 string stepText = _positioner.GridStepPx + "px";
 
                 if (_moveStepLabel != null && _moveStepLabel.Text != stepText)
@@ -591,6 +622,12 @@ namespace entrhopi.CornerIconManager
 
             _controller.Changed -= OnControllerChanged;
             _positioner.LayoutChanged -= OnPositionerLayoutChanged;
+
+            if (_nativeLayoutCheckbox != null)
+            {
+                _nativeLayoutCheckbox.CheckedChanged -= OnNativeLayoutCheckedChanged;
+                _nativeLayoutCheckbox = null;
+            }
 
             if (_resetButton != null)
             {
