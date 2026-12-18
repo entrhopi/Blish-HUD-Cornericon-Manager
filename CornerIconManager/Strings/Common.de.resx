@@ -16,7 +16,7 @@
     <value>Corner Icons</value>
   </data>
   <data name="Hint" xml:space="preserve">
-    <value>Markiere ein Icon, um es auszublenden. Mit den Pfeilen kannst du es verschieben.</value>
+    <value>Entferne die Markierung eines Icons, um es auszublenden. Mit den Pfeilen kannst du es verschieben.</value>
   </data>
   <data name="Unnamed" xml:space="preserve">
     <value>(Unbenannt)</value>

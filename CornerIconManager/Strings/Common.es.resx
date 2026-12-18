@@ -16,7 +16,7 @@
     <value>Iconos de esquina</value>
   </data>
   <data name="Hint" xml:space="preserve">
-    <value>Marca un icono para ocultarlo. Usa las flechas para moverlo.</value>
+    <value>Desmarca un icono para ocultarlo. Usa las flechas para moverlo.</value>
   </data>
   <data name="Unnamed" xml:space="preserve">
     <value>(Sin nombre)</value>

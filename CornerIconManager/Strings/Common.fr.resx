@@ -16,7 +16,7 @@
     <value>Icônes de coin</value>
   </data>
   <data name="Hint" xml:space="preserve">
-    <value>Cochez une icône pour la masquer. Utilisez les flèches pour la déplacer.</value>
+    <value>Décochez une icône pour la masquer. Utilisez les flèches pour la déplacer.</value>
   </data>
   <data name="Unnamed" xml:space="preserve">
     <value>(Sans nom)</value>

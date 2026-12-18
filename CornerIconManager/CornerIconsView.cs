@@ -556,7 +556,7 @@ namespace entrhopi.CornerIconManager
                                                       isExempt ? null : new Action<int>(offset => _controller.MoveCornerIcon(currentCornerIcon, offset)))
                 {
                     CanCheck         = !isExempt,
-                    Checked          = _controller.IsDecluttered(cornerIcon),
+                    Checked          = !_controller.IsDecluttered(cornerIcon),
                     CanMoveUp        = index > 0,
                     CanMoveDown      = index >= 0 && index < orderedIcons.Count - 1,
                     BasicTooltipText = isExempt
@@ -565,7 +565,7 @@ namespace entrhopi.CornerIconManager
                     Parent           = _cornerIconsList
                 };
 
-                menuItem.CheckedChanged += (sender, e) => _controller.SetDecluttered(currentCornerIcon, e.Checked);
+                menuItem.CheckedChanged += (sender, e) => _controller.SetDecluttered(currentCornerIcon, !e.Checked);
 
                 _cornerIconMenuItems.Add(menuItem);
             }
