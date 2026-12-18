@@ -200,16 +200,19 @@ namespace entrhopi.CornerIconManager
             _xRow = MakeAxisRow("X", rowWidth, () => _positioner.X, () => _positioner.MaxX, _positioner.SetX);
             _yRow = MakeAxisRow("Y", rowWidth, () => _positioner.Y, () => _positioner.MaxY, _positioner.SetY);
 
-            _nativeLayoutCheckbox = new Checkbox
+            if (!_positioner.BlishHasNativeIconLayoutSupport)
             {
-                Text             = CornerIconManagerStrings.NativeLayoutLabel,
-                Checked          = _positioner.NativeLayoutEnabled,
-                Size             = new Point(rowWidth, POSITION_ROW_HEIGHT),
-                BasicTooltipText = CornerIconManagerStrings.NativeLayoutTooltip,
-                Parent           = _positioningRoot
-            };
+                _nativeLayoutCheckbox = new Checkbox
+                {
+                    Text             = CornerIconManagerStrings.NativeLayoutLabel,
+                    Checked          = _positioner.NativeLayoutEnabled,
+                    Size             = new Point(rowWidth, POSITION_ROW_HEIGHT),
+                    BasicTooltipText = CornerIconManagerStrings.NativeLayoutTooltip,
+                    Parent           = _positioningRoot
+                };
 
-            _nativeLayoutCheckbox.CheckedChanged += OnNativeLayoutCheckedChanged;
+                _nativeLayoutCheckbox.CheckedChanged += OnNativeLayoutCheckedChanged;
+            }
 
             CreateMovePad(rowWidth);
 

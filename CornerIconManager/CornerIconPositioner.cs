@@ -67,6 +67,10 @@ namespace entrhopi.CornerIconManager
         private static readonly FieldInfo ControlSizeField =
             typeof(Control).GetField("_size", BindingFlags.Instance | BindingFlags.NonPublic);
 
+        private static readonly bool BlishHasNativeIconLayout =
+            typeof(CornerIcon).GetField("ICON_ART_SIZE", BindingFlags.Static | BindingFlags.NonPublic) != null
+         || typeof(CornerIcon).GetField("ICON_SLOT_PITCH", BindingFlags.Static | BindingFlags.NonPublic) != null;
+
         private static readonly Rectangle OriginalStandardIconBounds =
             StandardIconBoundsField?.GetValue(null) is Rectangle bounds
                 ? bounds
@@ -128,7 +132,10 @@ namespace entrhopi.CornerIconManager
         public int X => MathHelper.Clamp(GetRequestedX(Scale), 0, _maxX);
         public int Y => MathHelper.Clamp(GetRequestedY(), 0, _maxY);
         public bool NativeLayoutEnabled => _nativeLayout.Value;
+        public bool BlishHasNativeIconLayoutSupport => BlishHasNativeIconLayout;
         public void SetNativeLayout(bool enabled) => _nativeLayout.Value = enabled;
+
+        private bool UseNativeLayout => NativeLayoutEnabled || BlishHasNativeIconLayout;
 
         // ---------------------------------------------------------------- lifecycle
 
@@ -196,7 +203,7 @@ namespace entrhopi.CornerIconManager
             int barWidth;
             int barHeight;
 
-            if (NativeLayoutEnabled)
+            if (UseNativeLayout)
             {
                 float gridScale = GetGridScale(scale);
                 bool hasLoadingIcon = iconCount > 0 && _icons.Any(icon => !string.IsNullOrEmpty(icon.LoadingMessage));
@@ -267,7 +274,7 @@ namespace entrhopi.CornerIconManager
 
             if (stepX != 0)
             {
-                int anchorX = NativeLayoutEnabled ? 0 : GetFixedBlishDefaultBarX(scale);
+                int anchorX = UseNativeLayout ? 0 : GetFixedBlishDefaultBarX(scale);
                 SetX(SnapToNextGridLine(X, stepX, anchorX, ICON_SIZE, gridScale));
             }
             else if (stepY != 0)
@@ -350,7 +357,7 @@ namespace entrhopi.CornerIconManager
         {
             scale = NormalizeScale(scale);
 
-            if (!NativeLayoutEnabled)
+            if (!UseNativeLayout)
             {
                 int fixedCursor = (int)Math.Round(x / scale);
                 int fixedTop    = (int)Math.Round(y / scale);
@@ -518,7 +525,7 @@ namespace entrhopi.CornerIconManager
             if (_x.Value >= 0) return _x.Value;
 
             // Follow Blish HUD's own placement (native slot boundary or the original fixed offset).
-            return NativeLayoutEnabled ? GetNativeDefaultBarX(scale) : GetFixedBlishDefaultBarX(scale);
+            return UseNativeLayout ? GetNativeDefaultBarX(scale) : GetFixedBlishDefaultBarX(scale);
         }
 
         private int GetRequestedY()
@@ -533,7 +540,7 @@ namespace entrhopi.CornerIconManager
 
         private void OnNativeLayoutSettingChanged(object sender, ValueChangedEventArgs<bool> e)
         {
-            if (!_nativeLayout.Value)
+            if (!UseNativeLayout)
             {
                 RestoreIconVisualDefaults();
             }
