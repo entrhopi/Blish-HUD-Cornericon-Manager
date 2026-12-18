@@ -64,6 +64,7 @@ namespace entrhopi.CornerIconManager
         private Label _nexusShimHintLabel;
         private AxisRow _xRow;
         private AxisRow _yRow;
+        private Label _moveStepLabel;
         private StandardButton _resetPositionButton;
 
         private bool _refreshQueued;
@@ -440,9 +441,9 @@ namespace entrhopi.CornerIconManager
             AddDirectionButton(pad, new Point(padLeft + thirdColumn,  secondColumn),               -MathHelper.PiOver2,       CornerIconManagerStrings.MoveRightTooltip,  1,  0);
             AddDirectionButton(pad, new Point(padLeft + secondColumn, thirdColumn),                0f,                       CornerIconManagerStrings.MoveDownTooltip,   0,  1);
 
-            new Label
+            _moveStepLabel = new Label
             {
-                Text                = CornerIconPositioner.MOVE_STEP_PX + "px",
+                Text                = _positioner.GridStepPx + "px",
                 Location            = new Point(padLeft + secondColumn, secondColumn),
                 Size                = new Point(MOVE_BUTTON_SIZE, MOVE_BUTTON_SIZE),
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -493,6 +494,13 @@ namespace entrhopi.CornerIconManager
             {
                 SyncAxis(_xRow);
                 SyncAxis(_yRow);
+
+                string stepText = _positioner.GridStepPx + "px";
+
+                if (_moveStepLabel != null && _moveStepLabel.Text != stepText)
+                {
+                    _moveStepLabel.Text = stepText;
+                }
 
                 string infoText = BuildPositionInfoText();
 
@@ -631,6 +639,7 @@ namespace entrhopi.CornerIconManager
             _nexusShimHintLabel = null;
             _xRow = null;
             _yRow = null;
+            _moveStepLabel = null;
 
             base.Unload();
         }

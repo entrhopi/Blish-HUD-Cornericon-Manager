@@ -16,26 +16,29 @@ namespace entrhopi.CornerIconManager
     /// </summary>
     internal sealed class CornerIconPositioner
     {
-        // Blish's own default placement of the bar is ICON_SIZE * ICON_POSITION.
-        private const int FALLBACK_BLISH_DEFAULT_BAR_X = 300;
+        private const int FALLBACK_ICON_SIZE     = 30;
+        private const int FALLBACK_ICON_POSITION = 10;
 
-        private static readonly int BLISH_DEFAULT_BAR_X = ResolveBlishDefaultBarX();
+        // Blish's UI scale for the game's "Normal" UI size (GraphicsService.GetScaleRatio(UiSize.Normal)).
+        // Grid tiles are normalized to this so one tile is ICON_SIZE pixels at Normal and still scales
+        // with the UI size.
+        private const float NORMAL_UI_SCALE = 0.897f;
 
-        private static int ResolveBlishDefaultBarX()
+        // Blish's own layout uses these private CornerIcon constants: each icon occupies
+        // ICON_SIZE UI units and the bar starts at ICON_SIZE * ICON_POSITION UI units.
+        private static readonly int ICON_SIZE           = ResolveCornerIconConstant("ICON_SIZE", FALLBACK_ICON_SIZE);
+        private static readonly int ICON_POSITION       = ResolveCornerIconConstant("ICON_POSITION", FALLBACK_ICON_POSITION);
+        private static readonly int BLISH_DEFAULT_BAR_X = ICON_SIZE * ICON_POSITION;
+
+        private static int ResolveCornerIconConstant(string fieldName, int fallback)
         {
             try
             {
-                const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+                FieldInfo field = typeof(CornerIcon).GetField(fieldName, BindingFlags.Static | BindingFlags.NonPublic);
 
-                FieldInfo iconSizeField     = typeof(CornerIcon).GetField("ICON_SIZE", flags);
-                FieldInfo iconPositionField = typeof(CornerIcon).GetField("ICON_POSITION", flags);
-
-                if (iconSizeField?.GetValue(null) is int iconSize
-                 && iconPositionField?.GetValue(null) is int iconPosition
-                 && iconSize > 0
-                 && iconPosition > 0)
+                if (field?.GetValue(null) is int value && value > 0)
                 {
-                    return iconSize * iconPosition;
+                    return value;
                 }
             }
             catch
@@ -43,7 +46,7 @@ namespace entrhopi.CornerIconManager
                 // Use the fallback when the core constants cannot be read.
             }
 
-            return FALLBACK_BLISH_DEFAULT_BAR_X;
+            return fallback;
         }
 
         /// <summary>
@@ -54,9 +57,9 @@ namespace entrhopi.CornerIconManager
 
         /// <summary>
         /// Distance in game-window pixels the corner icon bar moves per step from the
-        /// directional control pad.
+        /// directional control pad at the current UI size (30 px at Normal UI size).
         /// </summary>
-        internal const int MOVE_STEP_PX = 30;
+        public int GridStepPx => (int)Math.Round(ICON_SIZE * GetGridScale(Scale));
 
         private readonly CornerIconController _controller;
         private readonly SettingEntry<int>    _x; // pixels from the left edge of the game window
@@ -203,36 +206,79 @@ namespace entrhopi.CornerIconManager
         }
 
         /// <summary>
-        /// Moves the bar along the pressed axis to the next grid line (multiples of
-        /// <see cref="MOVE_STEP_PX"/> measured from the top-left corner of the game window)
-        /// in that direction. The other axis is left unchanged.
+        /// Moves the bar along the pressed axis to the next grid line in that direction.
+        /// A grid tile is one corner icon (<see cref="ICON_SIZE"/>), scaled relative to
+        /// Blish HUD's Normal UI size so it is 30 px at Normal and scales with the UI size.
+        /// Horizontally the grid is anchored to Blish HUD's own bar placement (including
+        /// <see cref="CornerIcon.LeftOffset"/>) and vertically to the top of the window.
+        /// The other axis is left unchanged.
         /// </summary>
         public void MoveByGrid(int stepX, int stepY)
         {
+            float scale = NormalizeScale(Scale);
+            float gridScale = GetGridScale(scale);
+
             if (stepX != 0)
             {
-                SetX(SnapToNextGridLine(X, stepX));
+                int anchorX = GetBlishDefaultBarX(scale);
+                SetX(SnapToNextGridLine(X, stepX, anchorX, ICON_SIZE, gridScale));
             }
             else if (stepY != 0)
             {
-                SetY(SnapToNextGridLine(Y, stepY));
+                SetY(SnapToNextGridLine(Y, stepY, 0, ICON_SIZE, gridScale));
             }
         }
 
-        private static int SnapToNextGridLine(int value, int direction)
+        private static int SnapToNextGridLine(int value, int direction, int anchorPx, int stepUi, float gridScale)
         {
-            int remainder = value % MOVE_STEP_PX;
+            double offsetSteps = (value - anchorPx) / (stepUi * (double)gridScale);
 
             if (direction > 0)
             {
-                return remainder == 0
-                           ? value + MOVE_STEP_PX
-                           : value + (MOVE_STEP_PX - remainder);
-            }
+                long step = (long)Math.Floor(offsetSteps);
+                int line = GetGridLinePx(anchorPx, stepUi, step, gridScale);
 
-            return remainder == 0
-                       ? value - MOVE_STEP_PX
-                       : value - remainder;
+                while (line <= value)
+                {
+                    step++;
+                    line = GetGridLinePx(anchorPx, stepUi, step, gridScale);
+                }
+
+                return line;
+            }
+            else
+            {
+                long step = (long)Math.Ceiling(offsetSteps);
+                int line = GetGridLinePx(anchorPx, stepUi, step, gridScale);
+
+                while (line >= value)
+                {
+                    step--;
+                    line = GetGridLinePx(anchorPx, stepUi, step, gridScale);
+                }
+
+                return line;
+            }
+        }
+
+        private static int GetGridLinePx(int anchorPx, int stepUi, long step, float gridScale)
+        {
+            return anchorPx + (int)Math.Round(stepUi * (double)gridScale * step);
+        }
+
+        private static float GetGridScale(float scale)
+        {
+            return NormalizeScale(scale) / NORMAL_UI_SCALE;
+        }
+
+        private static float NormalizeScale(float scale)
+        {
+            return scale <= 0f ? 1f : scale;
+        }
+
+        private static int GetBlishDefaultBarX(float scale)
+        {
+            return (int)Math.Round((BLISH_DEFAULT_BAR_X + CornerIcon.LeftOffset) * NormalizeScale(scale));
         }
 
         // ---------------------------------------------------------------- positioning
@@ -243,7 +289,7 @@ namespace entrhopi.CornerIconManager
         // Location changes are mirrored back to the desired position immediately.
         private void ApplyLayout(int x, int y, float scale)
         {
-            if (scale <= 0f) scale = 1f;
+            scale = NormalizeScale(scale);
 
             int cursor = (int)Math.Round(x / scale);
             int top    = (int)Math.Round(y / scale);
@@ -310,7 +356,7 @@ namespace entrhopi.CornerIconManager
             if (_x.Value >= 0) return _x.Value;
 
             // Follow Blish HUD's own placement (including its dynamic LeftOffset adjustments).
-            return (int)Math.Round((BLISH_DEFAULT_BAR_X + CornerIcon.LeftOffset) * (scale <= 0f ? 1f : scale));
+            return GetBlishDefaultBarX(scale);
         }
 
         private int GetRequestedY()
