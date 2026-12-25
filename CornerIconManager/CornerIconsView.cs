@@ -210,8 +210,8 @@ namespace entrhopi.CornerIconManager
             }
 
             CreateDirectionRow(rowWidth);
-            _xRow = MakeAxisRow("X", rowWidth, () => _positioner.X, () => _positioner.MaxX, _positioner.SetX);
-            _yRow = MakeAxisRow("Y", rowWidth, () => _positioner.Y, () => _positioner.MaxY, _positioner.SetY);
+            _xRow = MakeAxisRow("X", rowWidth, () => _positioner.MinX, () => _positioner.X, () => _positioner.MaxX, _positioner.SetX);
+            _yRow = MakeAxisRow("Y", rowWidth, () => _positioner.MinY, () => _positioner.Y, () => _positioner.MaxY, _positioner.SetY);
 
             if (!_positioner.BlishHasNativeIconLayoutSupport)
             {
@@ -500,7 +500,7 @@ namespace entrhopi.CornerIconManager
             }
         }
 
-        private AxisRow MakeAxisRow(string title, int rowWidth, Func<int> get, Func<int> max, Action<int> set)
+        private AxisRow MakeAxisRow(string title, int rowWidth, Func<int> min, Func<int> get, Func<int> max, Action<int> set)
         {
             var row = new Panel
             {
@@ -528,6 +528,7 @@ namespace entrhopi.CornerIconManager
             var data = new AxisRow
             {
                 Row = row,
+                Min = min,
                 Get = get,
                 Max = max,
                 Set = set
@@ -684,10 +685,20 @@ namespace entrhopi.CornerIconManager
 
         private static void SyncAxis(AxisRow row)
         {
+            int min   = row.Min();
             int max   = row.Max();
             int value = row.Get();
+            int barMax = Math.Max(min + 1, max);
 
-            row.Bar.MaxValue = Math.Max(1, max);
+            // Keep MinValue and MaxValue valid while changing between ranges
+            // whose backward ranges can start beyond the previous maximum.
+            if (barMax > row.Bar.MaxValue)
+            {
+                row.Bar.MaxValue = barMax;
+            }
+
+            row.Bar.MinValue = min;
+            row.Bar.MaxValue = barMax;
             row.Bar.Value    = value;
             row.Box.Text     = value.ToString();
         }
@@ -701,7 +712,7 @@ namespace entrhopi.CornerIconManager
                  + "\n"
                  + string.Format(CornerIconManagerStrings.PositionInfoIcons, _positioner.ActiveIconCount, _positioner.BarWidthPx, _positioner.BarHeightPx)
                  + "\n"
-                 + string.Format(CornerIconManagerStrings.PositionInfoRange, _positioner.MaxX, _positioner.MaxY);
+                 + string.Format(CornerIconManagerStrings.PositionInfoRange, _positioner.MinX, _positioner.MaxX, _positioner.MinY, _positioner.MaxY);
         }
 
         private void BuildCornerIconMenuItems()
@@ -831,6 +842,7 @@ namespace entrhopi.CornerIconManager
             public Panel Row;
             public TrackBar Bar;
             public TextBox Box;
+            public Func<int> Min;
             public Func<int> Get;
             public Func<int> Max;
             public Action<int> Set;

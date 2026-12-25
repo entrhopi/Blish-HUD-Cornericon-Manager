@@ -46,7 +46,7 @@
     <value>Icônes actives : {0}  |  Taille de la barre : {1} x {2} px</value>
   </data>
   <data name="PositionInfoRange" xml:space="preserve">
-    <value>Plage autorisée :  X 0 - {0}  |  Y 0 - {1}  (0,0 = en haut à gauche)</value>
+    <value>Plage autorisée :  X {0} - {1}  |  Y {2} - {3}  (ancre = icône Blish)</value>
   </data>
   <data name="ResetPositionButton" xml:space="preserve">
     <value>Réinitialiser la position</value>
@@ -88,7 +88,7 @@
     <value>Direction</value>
   </data>
   <data name="DirectionTooltip" xml:space="preserve">
-    <value>Définit la direction dans laquelle les icônes de coin sont disposées à partir du point d'ancrage supérieur gauche de la barre.</value>
+    <value>Définit la direction dans laquelle les autres icônes de coin s'étendent à partir de l'icône Blish HUD, qui reste au point d'ancrage.</value>
   </data>
   <data name="DirectionLeftToRight" xml:space="preserve">
     <value>De gauche à droite</value>

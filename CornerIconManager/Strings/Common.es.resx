@@ -46,7 +46,7 @@
     <value>Iconos activos: {0}  |  Tamaño de la barra: {1} x {2} px</value>
   </data>
   <data name="PositionInfoRange" xml:space="preserve">
-    <value>Rango permitido:  X 0 - {0}  |  Y 0 - {1}  (0,0 = arriba a la izquierda)</value>
+    <value>Rango permitido:  X {0} - {1}  |  Y {2} - {3}  (ancla = icono de Blish)</value>
   </data>
   <data name="ResetPositionButton" xml:space="preserve">
     <value>Restablecer posición</value>
@@ -88,7 +88,7 @@
     <value>Dirección</value>
   </data>
   <data name="DirectionTooltip" xml:space="preserve">
-    <value>Define la dirección en la que se colocan los iconos de esquina desde el punto de anclaje superior izquierdo de la barra.</value>
+    <value>Define la dirección en la que se extienden los demás iconos de esquina desde el icono de Blish HUD, que permanece en la posición de anclaje.</value>
   </data>
   <data name="DirectionLeftToRight" xml:space="preserve">
     <value>De izquierda a derecha</value>

@@ -46,7 +46,7 @@
     <value>Aktive Icons: {0}  |  Leisten-Größe: {1} x {2} px</value>
   </data>
   <data name="PositionInfoRange" xml:space="preserve">
-    <value>Erlaubter Bereich:  X 0 - {0}  |  Y 0 - {1}  (0,0 = oben links)</value>
+    <value>Erlaubter Bereich:  X {0} - {1}  |  Y {2} - {3}  (Anker = Blish-Icon)</value>
   </data>
   <data name="ResetPositionButton" xml:space="preserve">
     <value>Position zurücksetzen</value>
@@ -88,7 +88,7 @@
     <value>Richtung</value>
   </data>
   <data name="DirectionTooltip" xml:space="preserve">
-    <value>Legt die Richtung fest, in der die Corner Icons vom oberen linken Ankerpunkt der Leiste aus angeordnet werden.</value>
+    <value>Legt fest, in welche Richtung sich die anderen Corner Icons vom Blish-HUD-Icon aus erstrecken, das an der Ankerposition bleibt.</value>
   </data>
   <data name="DirectionLeftToRight" xml:space="preserve">
     <value>Links nach rechts</value>

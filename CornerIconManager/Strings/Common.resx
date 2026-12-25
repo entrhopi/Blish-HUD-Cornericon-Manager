@@ -46,7 +46,7 @@
     <value>Active icons: {0}  |  Bar size: {1} x {2} px</value>
   </data>
   <data name="PositionInfoRange" xml:space="preserve">
-    <value>Allowed range:  X 0 - {0}  |  Y 0 - {1}  (0,0 = top-left)</value>
+    <value>Allowed range:  X {0} - {1}  |  Y {2} - {3}  (anchor = Blish icon)</value>
   </data>
   <data name="ResetPositionButton" xml:space="preserve">
     <value>Reset Position</value>
@@ -88,7 +88,7 @@
     <value>Direction</value>
   </data>
   <data name="DirectionTooltip" xml:space="preserve">
-    <value>Sets the direction the corner icons are laid out from the bar's top-left anchor.</value>
+    <value>Sets the direction the other corner icons extend from the Blish HUD icon, which stays at the anchor position.</value>
   </data>
   <data name="DirectionLeftToRight" xml:space="preserve">
     <value>Left to right</value>
