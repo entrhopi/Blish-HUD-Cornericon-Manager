@@ -84,4 +84,22 @@
   <data name="NativeLayoutTooltip" xml:space="preserve">
     <value>Usa el tamaño, el espaciado y la rejilla de los iconos nativos de GW2. Desmarca para usar el diseño fijo de 30 px de interfaz de Blish HUD.</value>
   </data>
+  <data name="DirectionLabel" xml:space="preserve">
+    <value>Dirección</value>
+  </data>
+  <data name="DirectionTooltip" xml:space="preserve">
+    <value>Define la dirección en la que se colocan los iconos de esquina desde el punto de anclaje superior izquierdo de la barra.</value>
+  </data>
+  <data name="DirectionLeftToRight" xml:space="preserve">
+    <value>De izquierda a derecha</value>
+  </data>
+  <data name="DirectionRightToLeft" xml:space="preserve">
+    <value>De derecha a izquierda</value>
+  </data>
+  <data name="DirectionTopToBottom" xml:space="preserve">
+    <value>De arriba abajo</value>
+  </data>
+  <data name="DirectionBottomToTop" xml:space="preserve">
+    <value>De abajo arriba</value>
+  </data>
 </root>

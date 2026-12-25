@@ -84,4 +84,22 @@
   <data name="NativeLayoutTooltip" xml:space="preserve">
     <value>Uses native GW2 corner icon size, spacing and grid placement. Uncheck to use Blish HUD's fixed 30 UI px icon layout instead.</value>
   </data>
+  <data name="DirectionLabel" xml:space="preserve">
+    <value>Direction</value>
+  </data>
+  <data name="DirectionTooltip" xml:space="preserve">
+    <value>Sets the direction the corner icons are laid out from the bar's top-left anchor.</value>
+  </data>
+  <data name="DirectionLeftToRight" xml:space="preserve">
+    <value>Left to right</value>
+  </data>
+  <data name="DirectionRightToLeft" xml:space="preserve">
+    <value>Right to left</value>
+  </data>
+  <data name="DirectionTopToBottom" xml:space="preserve">
+    <value>Top to bottom</value>
+  </data>
+  <data name="DirectionBottomToTop" xml:space="preserve">
+    <value>Bottom to top</value>
+  </data>
 </root>

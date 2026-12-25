@@ -9,13 +9,14 @@ A Blish HUD module that adds corner icon sorting and decluttering, replicating [
 - **Reorder icons** with the up/down arrows on each row. The order is saved and restored when icons load again.
 - **Declutter (hide) icons** by unchecking them; checked icons are shown. Decluttered icons stay loaded (their modules keep working), but they are hidden from the corner icon bar and no longer take up a slot in it. Check the icon to show it again.
 - **Position the bar** anywhere on the game window with X/Y sliders and typed pixel values, within the limits shown for the current game resolution, UI scale and active icons. A control-pad style pad below the sliders moves the bar between grid lines one native slot apart (30 px at Normal UI size, scaling with the UI), anchored to the top-left origin on both axes. The pressed axis snaps to the next grid line in that direction and the other axis stays unchanged. Until moved, the bar follows Blish HUD's own placement, rounded to the native slot boundary after the native icon bar (for example, 330 px at Normal UI size). The position is saved, and **Reset Position** returns the bar to its default placement. A **Enable better native icon matching** checkbox (enabled by default, shown on Blish HUD versions without native icon layout) switches between the native GW2 slot metrics (`27 px` icon art + `3 px` gap inside each `30 px` slot at Normal UI size, centered in the slot; rendered as 30 Blish UI px) and Blish HUD's fixed 30 UI px icon layout; on builds that already include native icon layout the checkbox is hidden and the native metrics are always used.
+- **Choose the icon direction** from the **Direction** dropdown in the Positioning panel: **Left to right** (default), **Right to left**, **Top to bottom**, or **Bottom to top**. Icons flow from the bar's top-left anchor in the selected direction, the X/Y limits and measured bar size update for horizontal or vertical layouts accordingly, and the choice is saved.
 - **Toggle keybind** (`Toggle Corner Icon Declutter` just above the reset button in the Corner Icons tab, unbound by default) temporarily shows or hides all icons flagged as decluttered.
 - **Open Corner Icons Tab** button on the module settings page that switches to the Corner Icons tab in the Blish HUD window.
 - **Exempt icon**: the Blish HUD icon is always first in the bar and can not be moved or decluttered.
 - **Reset button** restores the default icon order (each icon's own priority) and clears all declutter flags.
 - Localized for English, German, French, and Spanish, following Blish HUD's configured language.
 
-Ordering, declutter flags and position are stored in the module settings and are reapplied as icons are registered, including icons created later by other modules.
+Ordering, declutter flags, direction and position are stored in the module settings and are reapplied as icons are registered, including icons created later by other modules.
 
 ## How it works
 
@@ -25,7 +26,7 @@ Blish HUD's module API does not expose corner icon ordering or decluttering (tho
 - It applies the effective order through each icon's `Priority` (using the same high, spaced priority range as the PR) and hides decluttered icons via `Visible`, while keeping them behind all visible icons so there are no gaps in the bar.
 - Each icon's original priority is remembered and restored when an override is removed, when the module is disabled/unloaded, or when the settings are reset.
 - The Blish HUD icon is identified via `OverlayService.BlishMenuIcon` and is never modified.
-- Bar positioning uses the X/Y slider and measured-limits approach from CustomIconLocations. Each frame it lays out the visible icons in the current order, converted from game-window pixels using Blish HUD's UI scale. Until a position is set (or after **Reset Position**), the bar follows Blish HUD's own placement. Disabling the module restores Blish HUD's layout.
+- Bar positioning uses the X/Y slider and measured-limits approach from CustomIconLocations. Each frame it lays out the visible icons in the current order and selected direction, converted from game-window pixels using Blish HUD's UI scale. Until a position is set (or after **Reset Position**), the bar follows Blish HUD's own placement. Disabling the module restores Blish HUD's layout.
 - Decluttered icons that are currently hidden are excluded from the bar measurements and leave no gap when the bar is positioned.
 - If the Nexus Shim module is enabled, the Positioning panel shows a hint that this module overrides its corner icon positioning settings.
 

@@ -86,6 +86,7 @@ namespace entrhopi.CornerIconManager
         private readonly SettingEntry<int>    _x; // pixels from the left edge of the game window
         private readonly SettingEntry<int>    _y; // pixels from the top edge of the game window
         private readonly SettingEntry<bool>   _nativeLayout;
+        private readonly SettingEntry<CornerIconDirection> _direction;
 
         private readonly object                        _sync = new object();
         private readonly Dictionary<CornerIcon, Point> _desiredLocations = new Dictionary<CornerIcon, Point>();
@@ -112,12 +113,14 @@ namespace entrhopi.CornerIconManager
             CornerIconController controller,
             SettingEntry<int> x,
             SettingEntry<int> y,
-            SettingEntry<bool> nativeLayout)
+            SettingEntry<bool> nativeLayout,
+            SettingEntry<CornerIconDirection> direction)
         {
             _controller = controller ?? throw new ArgumentNullException(nameof(controller));
             _x = x ?? throw new ArgumentNullException(nameof(x));
             _y = y ?? throw new ArgumentNullException(nameof(y));
             _nativeLayout = nativeLayout ?? throw new ArgumentNullException(nameof(nativeLayout));
+            _direction = direction ?? throw new ArgumentNullException(nameof(direction));
         }
 
         // ---------------------------------------------------------------- measurements
@@ -134,8 +137,12 @@ namespace entrhopi.CornerIconManager
         public bool NativeLayoutEnabled => _nativeLayout.Value;
         public bool BlishHasNativeIconLayoutSupport => BlishHasNativeIconLayout;
         public void SetNativeLayout(bool enabled) => _nativeLayout.Value = enabled;
+        public CornerIconDirection Direction => _direction.Value;
+        public void SetDirection(CornerIconDirection direction) => _direction.Value = direction;
 
         private bool UseNativeLayout => NativeLayoutEnabled || BlishHasNativeIconLayout;
+        private bool IsHorizontal => Direction == CornerIconDirection.LeftToRight || Direction == CornerIconDirection.RightToLeft;
+        private bool IsReversed => Direction == CornerIconDirection.RightToLeft || Direction == CornerIconDirection.BottomToTop;
 
         // ---------------------------------------------------------------- lifecycle
 
@@ -151,6 +158,7 @@ namespace entrhopi.CornerIconManager
             _x.SettingChanged += OnPositionSettingChanged;
             _y.SettingChanged += OnPositionSettingChanged;
             _nativeLayout.SettingChanged += OnNativeLayoutSettingChanged;
+            _direction.SettingChanged += OnDirectionSettingChanged;
         }
 
         public void Shutdown()
@@ -161,6 +169,7 @@ namespace entrhopi.CornerIconManager
             _x.SettingChanged -= OnPositionSettingChanged;
             _y.SettingChanged -= OnPositionSettingChanged;
             _nativeLayout.SettingChanged -= OnNativeLayoutSettingChanged;
+            _direction.SettingChanged -= OnDirectionSettingChanged;
 
             lock (_sync)
             {
@@ -200,23 +209,51 @@ namespace entrhopi.CornerIconManager
             Point resolution = Resolution;
             float scale = Scale;
             int iconCount = _icons.Count;
+            bool horizontal = IsHorizontal;
             int barWidth;
             int barHeight;
 
             if (UseNativeLayout)
             {
                 float gridScale = GetGridScale(scale);
-                bool hasLoadingIcon = iconCount > 0 && _icons.Any(icon => !string.IsNullOrEmpty(icon.LoadingMessage));
-                double pitch = ICON_ART_SIZE_PX + ICON_SPACING_PX;
-                double barWidthNorm = iconCount == 0 ? 0 : iconCount * pitch - ICON_SPACING_PX / 2.0;
-                double barHeightNorm = hasLoadingIcon ? ICON_ART_SIZE_PX * 2 : (ICON_SIZE + ICON_ART_SIZE_PX) / 2.0;
+                bool hasLoadingIcon = iconCount > 0 && _icons.Any(IsLoadingIcon);
+                double mainExtentNorm = 0;
+
+                if (iconCount > 0)
+                {
+                    for (int i = 0; i < iconCount; i++)
+                    {
+                        if (i > 0)
+                        {
+                            mainExtentNorm += ICON_SPACING_PX;
+                        }
+
+                        mainExtentNorm += horizontal || !IsLoadingIcon(_icons[i])
+                                              ? ICON_ART_SIZE_PX
+                                              : ICON_ART_SIZE_PX * 2;
+                    }
+
+                    // Match the existing half-spacing padding on the long axis.
+                    mainExtentNorm += ICON_SPACING_PX / 2.0;
+                }
+
+                double shortExtentNorm = horizontal
+                                             ? (hasLoadingIcon ? ICON_ART_SIZE_PX * 2 : (ICON_SIZE + ICON_ART_SIZE_PX) / 2.0)
+                                             : (ICON_SIZE + ICON_ART_SIZE_PX) / 2.0;
+                double barWidthNorm = horizontal ? mainExtentNorm : shortExtentNorm;
+                double barHeightNorm = horizontal ? shortExtentNorm : mainExtentNorm;
                 barWidth = (int)Math.Ceiling(barWidthNorm * gridScale);
                 barHeight = (int)Math.Ceiling(barHeightNorm * gridScale);
             }
-            else
+            else if (horizontal)
             {
                 barWidth = iconCount == 0 ? 0 : (int)Math.Ceiling(_icons.Sum(icon => icon.Width) * scale);
                 barHeight = iconCount == 0 ? 0 : (int)Math.Ceiling(_icons.Max(icon => icon.Height) * scale);
+            }
+            else
+            {
+                barWidth = iconCount == 0 ? 0 : (int)Math.Ceiling(_icons.Max(icon => icon.Width) * scale);
+                barHeight = iconCount == 0 ? 0 : (int)Math.Ceiling(_icons.Sum(icon => icon.Height) * scale);
             }
 
             int maxX = Math.Max(0, resolution.X - barWidth);
@@ -356,20 +393,61 @@ namespace entrhopi.CornerIconManager
         private void ApplyLayout(int x, int y, float scale)
         {
             scale = NormalizeScale(scale);
+            bool horizontal = IsHorizontal;
+            bool reversed = IsReversed;
 
             if (!UseNativeLayout)
             {
-                int fixedCursor = (int)Math.Round(x / scale);
-                int fixedTop    = (int)Math.Round(y / scale);
+                int fixedLeft = (int)Math.Round(x / scale);
+                int fixedTop  = (int)Math.Round(y / scale);
 
                 lock (_sync)
                 {
-                    foreach (CornerIcon icon in _icons)
+                    if (horizontal)
                     {
-                        var desired = new Point(fixedCursor, fixedTop);
-                        _desiredLocations[icon] = desired;
-                        icon.Location = desired; // no-op if unchanged
-                        fixedCursor += icon.Width;
+                        int cursor = reversed ? fixedLeft + _icons.Sum(icon => icon.Width) : fixedLeft;
+
+                        foreach (CornerIcon icon in _icons)
+                        {
+                            int iconLeft;
+                            if (reversed)
+                            {
+                                cursor -= icon.Width;
+                                iconLeft = cursor;
+                            }
+                            else
+                            {
+                                iconLeft = cursor;
+                                cursor += icon.Width;
+                            }
+
+                            var desired = new Point(iconLeft, fixedTop);
+                            _desiredLocations[icon] = desired;
+                            icon.Location = desired; // no-op if unchanged
+                        }
+                    }
+                    else
+                    {
+                        int cursor = reversed ? fixedTop + _icons.Sum(icon => icon.Height) : fixedTop;
+
+                        foreach (CornerIcon icon in _icons)
+                        {
+                            int iconTop;
+                            if (reversed)
+                            {
+                                cursor -= icon.Height;
+                                iconTop = cursor;
+                            }
+                            else
+                            {
+                                iconTop = cursor;
+                                cursor += icon.Height;
+                            }
+
+                            var desired = new Point(fixedLeft, iconTop);
+                            _desiredLocations[icon] = desired;
+                            icon.Location = desired; // no-op if unchanged
+                        }
                     }
                 }
 
@@ -379,27 +457,47 @@ namespace entrhopi.CornerIconManager
             float gridScale = GetGridScale(scale);
             int iconSizeUi = Math.Max(1, (int)Math.Round(ICON_ART_SIZE_PX / (double)NORMAL_UI_SCALE));
             double pitchPx = (ICON_ART_SIZE_PX + ICON_SPACING_PX) * (double)gridScale;
-            double cellHeightPx = ICON_SIZE * (double)gridScale;
+            double cellPx = ICON_SIZE * (double)gridScale;
             double iconPx = iconSizeUi * (double)scale;
             double padXPx = Math.Max(0.0, (pitchPx - iconPx) / 2.0);
-            double padYPx = Math.Max(0.0, (cellHeightPx - iconPx) / 2.0);
+            double padYPx = Math.Max(0.0, (cellPx - iconPx) / 2.0);
 
             ApplyIconVisualSize(iconSizeUi);
 
             lock (_sync)
             {
-                for (int i = 0; i < _icons.Count; i++)
+                int iconCount = _icons.Count;
+                double offsetNorm = 0;
+
+                for (int spatialIndex = 0; spatialIndex < iconCount; spatialIndex++)
                 {
-                    CornerIcon icon = _icons[i];
+                    int iconIndex = reversed ? iconCount - 1 - spatialIndex : spatialIndex;
+                    CornerIcon icon = _icons[iconIndex];
                     ApplyIconSize(icon, iconSizeUi);
 
-                    int uiX = (int)Math.Round((x + i * pitchPx + padXPx) / scale);
-                    int uiY = (int)Math.Round((y + padYPx) / scale);
+                    double offsetPx = offsetNorm * gridScale;
+                    int uiX = horizontal
+                                  ? (int)Math.Round((x + offsetPx + padXPx) / scale)
+                                  : (int)Math.Round((x + padXPx) / scale);
+                    int uiY = horizontal
+                                  ? (int)Math.Round((y + padYPx) / scale)
+                                  : (int)Math.Round((y + offsetPx + padYPx) / scale);
+
                     var desired = new Point(uiX, uiY);
                     _desiredLocations[icon] = desired;
                     icon.Location = desired; // no-op if unchanged
+
+                    double iconExtentNorm = horizontal || !IsLoadingIcon(icon)
+                                                ? ICON_ART_SIZE_PX
+                                                : ICON_ART_SIZE_PX * 2;
+                    offsetNorm += iconExtentNorm + ICON_SPACING_PX;
                 }
             }
+        }
+
+        private static bool IsLoadingIcon(CornerIcon icon)
+        {
+            return icon != null && !string.IsNullOrEmpty(icon.LoadingMessage);
         }
 
         private void ApplyIconVisualSize(int iconSizeUi)
@@ -545,6 +643,11 @@ namespace entrhopi.CornerIconManager
                 RestoreIconVisualDefaults();
             }
 
+            NotifyLayoutChanged();
+        }
+
+        private void OnDirectionSettingChanged(object sender, ValueChangedEventArgs<CornerIconDirection> e)
+        {
             NotifyLayoutChanged();
         }
 

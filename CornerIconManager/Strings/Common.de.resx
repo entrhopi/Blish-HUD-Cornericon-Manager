@@ -84,4 +84,22 @@
   <data name="NativeLayoutTooltip" xml:space="preserve">
     <value>Verwendet Größe, Abstand und Rasterplatzierung der nativen GW2-Corner-Icons. Deaktivieren, um das feste 30-UI-px-Layout von Blish HUD zu verwenden.</value>
   </data>
+  <data name="DirectionLabel" xml:space="preserve">
+    <value>Richtung</value>
+  </data>
+  <data name="DirectionTooltip" xml:space="preserve">
+    <value>Legt die Richtung fest, in der die Corner Icons vom oberen linken Ankerpunkt der Leiste aus angeordnet werden.</value>
+  </data>
+  <data name="DirectionLeftToRight" xml:space="preserve">
+    <value>Links nach rechts</value>
+  </data>
+  <data name="DirectionRightToLeft" xml:space="preserve">
+    <value>Rechts nach links</value>
+  </data>
+  <data name="DirectionTopToBottom" xml:space="preserve">
+    <value>Oben nach unten</value>
+  </data>
+  <data name="DirectionBottomToTop" xml:space="preserve">
+    <value>Unten nach oben</value>
+  </data>
 </root>

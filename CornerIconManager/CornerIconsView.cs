@@ -41,6 +41,15 @@ namespace entrhopi.CornerIconManager
         private const int POSITION_TEXTBOX_WIDTH        = 80;
         private const int POSITION_UNIT_WIDTH           = 22;
         private const int POSITION_SLIDER_MIN_WIDTH     = 80;
+        private const int DIRECTION_LABEL_WIDTH         = 90;
+
+        private static readonly CornerIconDirection[] DirectionValues =
+        {
+            CornerIconDirection.LeftToRight,
+            CornerIconDirection.RightToLeft,
+            CornerIconDirection.TopToBottom,
+            CornerIconDirection.BottomToTop
+        };
 
         private const int MOVE_BUTTON_SIZE              = 32;
         private const int MOVE_BUTTON_GAP               = 4;
@@ -62,6 +71,9 @@ namespace entrhopi.CornerIconManager
         private FlowPanel _positioningRoot;
         private Label _positionInfoLabel;
         private Label _nexusShimHintLabel;
+        private Panel _directionRow;
+        private Label _directionLabel;
+        private Dropdown _directionDropdown;
         private AxisRow _xRow;
         private AxisRow _yRow;
         private Checkbox _nativeLayoutCheckbox;
@@ -197,6 +209,7 @@ namespace entrhopi.CornerIconManager
                 };
             }
 
+            CreateDirectionRow(rowWidth);
             _xRow = MakeAxisRow("X", rowWidth, () => _positioner.X, () => _positioner.MaxX, _positioner.SetX);
             _yRow = MakeAxisRow("Y", rowWidth, () => _positioner.Y, () => _positioner.MaxY, _positioner.SetY);
 
@@ -267,6 +280,20 @@ namespace entrhopi.CornerIconManager
             if (_syncing) return;
 
             _positioner.SetNativeLayout(e.Checked);
+            SyncPositioning();
+        }
+
+        private void OnDirectionDropdownValueChanged(object sender, Blish_HUD.Controls.ValueChangedEventArgs e)
+        {
+            if (_syncing || _directionDropdown == null) return;
+
+            int index = _directionDropdown.Items.IndexOf(e.CurrentValue);
+
+            if (index >= 0 && index < DirectionValues.Length)
+            {
+                _positioner.SetDirection(DirectionValues[index]);
+            }
+
             SyncPositioning();
         }
 
@@ -355,6 +382,17 @@ namespace entrhopi.CornerIconManager
                     _nativeLayoutCheckbox.BasicTooltipText = CornerIconManagerStrings.NativeLayoutTooltip;
                 }
 
+                if (_directionLabel != null)
+                {
+                    _directionLabel.Text = CornerIconManagerStrings.DirectionLabel;
+                    _directionLabel.BasicTooltipText = CornerIconManagerStrings.DirectionTooltip;
+                }
+
+                if (_directionDropdown != null)
+                {
+                    _directionDropdown.BasicTooltipText = CornerIconManagerStrings.DirectionTooltip;
+                }
+
                 SyncPositioning();
             }
         }
@@ -377,6 +415,89 @@ namespace entrhopi.CornerIconManager
             }
 
             return false;
+        }
+
+        private void CreateDirectionRow(int rowWidth)
+        {
+            _directionRow = new Panel
+            {
+                Size   = new Point(rowWidth, POSITION_ROW_HEIGHT),
+                Parent = _positioningRoot
+            };
+
+            int controlTop = (POSITION_ROW_HEIGHT - POSITION_CONTROL_HEIGHT) / 2;
+
+            _directionLabel = new Label
+            {
+                Text              = CornerIconManagerStrings.DirectionLabel,
+                Location          = new Point(0, controlTop),
+                Size              = new Point(DIRECTION_LABEL_WIDTH, POSITION_CONTROL_HEIGHT),
+                VerticalAlignment = VerticalAlignment.Middle,
+                BasicTooltipText  = CornerIconManagerStrings.DirectionTooltip,
+                Parent            = _directionRow
+            };
+
+            int dropdownLeft = DIRECTION_LABEL_WIDTH + POSITION_ROW_SPACING;
+
+            _directionDropdown = new Dropdown
+            {
+                Location         = new Point(dropdownLeft, controlTop),
+                Size             = new Point(Math.Max(POSITION_SLIDER_MIN_WIDTH, rowWidth - dropdownLeft), POSITION_CONTROL_HEIGHT),
+                BasicTooltipText = CornerIconManagerStrings.DirectionTooltip,
+                Parent           = _directionRow
+            };
+
+            PopulateDirectionItems();
+            _directionDropdown.ValueChanged += OnDirectionDropdownValueChanged;
+        }
+
+        private void PopulateDirectionItems()
+        {
+            if (_directionDropdown == null) return;
+
+            string[] labels = GetDirectionLabels();
+
+            if (_directionDropdown.Items.Count != labels.Length)
+            {
+                _directionDropdown.Items.Clear();
+
+                foreach (string label in labels)
+                {
+                    _directionDropdown.Items.Add(label);
+                }
+
+                return;
+            }
+
+            for (int i = 0; i < labels.Length; i++)
+            {
+                if (!string.Equals(_directionDropdown.Items[i], labels[i], StringComparison.Ordinal))
+                {
+                    _directionDropdown.Items[i] = labels[i];
+                }
+            }
+        }
+
+        private static string[] GetDirectionLabels()
+        {
+            return new[]
+            {
+                CornerIconManagerStrings.DirectionLeftToRight,
+                CornerIconManagerStrings.DirectionRightToLeft,
+                CornerIconManagerStrings.DirectionTopToBottom,
+                CornerIconManagerStrings.DirectionBottomToTop
+            };
+        }
+
+        private static string GetDirectionLabel(CornerIconDirection direction)
+        {
+            switch (direction)
+            {
+                case CornerIconDirection.RightToLeft: return CornerIconManagerStrings.DirectionRightToLeft;
+                case CornerIconDirection.TopToBottom: return CornerIconManagerStrings.DirectionTopToBottom;
+                case CornerIconDirection.BottomToTop: return CornerIconManagerStrings.DirectionBottomToTop;
+                default: return CornerIconManagerStrings.DirectionLeftToRight;
+            }
         }
 
         private AxisRow MakeAxisRow(string title, int rowWidth, Func<int> get, Func<int> max, Action<int> set)
@@ -521,6 +642,18 @@ namespace entrhopi.CornerIconManager
 
             try
             {
+                PopulateDirectionItems();
+
+                if (_directionDropdown != null)
+                {
+                    string directionLabel = GetDirectionLabel(_positioner.Direction);
+
+                    if (!string.Equals(_directionDropdown.SelectedItem, directionLabel, StringComparison.Ordinal))
+                    {
+                        _directionDropdown.SelectedItem = directionLabel;
+                    }
+                }
+
                 SyncAxis(_xRow);
                 SyncAxis(_yRow);
 
@@ -631,6 +764,15 @@ namespace entrhopi.CornerIconManager
                 _nativeLayoutCheckbox.CheckedChanged -= OnNativeLayoutCheckedChanged;
                 _nativeLayoutCheckbox = null;
             }
+
+            if (_directionDropdown != null)
+            {
+                _directionDropdown.ValueChanged -= OnDirectionDropdownValueChanged;
+                _directionDropdown = null;
+            }
+
+            _directionRow = null;
+            _directionLabel = null;
 
             if (_resetButton != null)
             {

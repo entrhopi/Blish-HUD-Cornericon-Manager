@@ -24,6 +24,7 @@ namespace entrhopi.CornerIconManager
         private const string CornerIconPositionXSetting     = "CornerIconPositionX";
         private const string CornerIconPositionYSetting     = "CornerIconPositionY";
         private const string CornerIconNativeLayoutSetting  = "CornerIconNativeLayout";
+        private const string CornerIconDirectionSetting     = "CornerIconDirection";
         private const string ToggleCornerIconDeclutterSetting = "ToggleCornerIconDeclutter";
         private const int    CornerIconsTabPriority         = int.MaxValue - 20;
         private const int    CornerIconsTabIconAssetId      = 102323;
@@ -40,6 +41,7 @@ namespace entrhopi.CornerIconManager
         private SettingEntry<int> _cornerIconPositionX;
         private SettingEntry<int> _cornerIconPositionY;
         private SettingEntry<bool> _cornerIconNativeLayout;
+        private SettingEntry<CornerIconDirection> _cornerIconDirection;
         private SettingEntry<KeyBinding> _toggleCornerIconDeclutter;
 
         private CornerIconController _controller;
@@ -59,6 +61,7 @@ namespace entrhopi.CornerIconManager
             _cornerIconPositionX    = internalSettings.DefineSetting(CornerIconPositionXSetting, CornerIconPositioner.FOLLOW_BLISH_DEFAULT);
             _cornerIconPositionY    = internalSettings.DefineSetting(CornerIconPositionYSetting, CornerIconPositioner.FOLLOW_BLISH_DEFAULT);
             _cornerIconNativeLayout = internalSettings.DefineSetting(CornerIconNativeLayoutSetting, true);
+            _cornerIconDirection    = internalSettings.DefineSetting(CornerIconDirectionSetting, CornerIconDirection.LeftToRight);
 
             _toggleCornerIconDeclutter = settings.DefineSetting(
                 ToggleCornerIconDeclutterSetting,
@@ -83,7 +86,8 @@ namespace entrhopi.CornerIconManager
                 _controller,
                 _cornerIconPositionX,
                 _cornerIconPositionY,
-                _cornerIconNativeLayout);
+                _cornerIconNativeLayout,
+                _cornerIconDirection);
             _positioner.Start();
         }
 

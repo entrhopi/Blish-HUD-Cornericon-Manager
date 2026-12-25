@@ -59,5 +59,12 @@ namespace entrhopi.CornerIconManager
         public static string NexusShimHint => Get(nameof(NexusShimHint));
         public static string NativeLayoutLabel => Get(nameof(NativeLayoutLabel));
         public static string NativeLayoutTooltip => Get(nameof(NativeLayoutTooltip));
+
+        public static string DirectionLabel => Get(nameof(DirectionLabel));
+        public static string DirectionTooltip => Get(nameof(DirectionTooltip));
+        public static string DirectionLeftToRight => Get(nameof(DirectionLeftToRight));
+        public static string DirectionRightToLeft => Get(nameof(DirectionRightToLeft));
+        public static string DirectionTopToBottom => Get(nameof(DirectionTopToBottom));
+        public static string DirectionBottomToTop => Get(nameof(DirectionBottomToTop));
     }
 }
